@@ -22,7 +22,10 @@ nav ul { list-style: none; margin: 0; padding: 0; }
 nav li { display: flex; } nav li button { border: 0; background: none; text-align: left; }
 nav li button:first-child { flex: 1; overflow-wrap: anywhere; } nav li [aria-current=true] { background: #273040; color: var(--accent); }
 .bouton { text-align: center; position: relative; }
-#centre { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } #accueil { place-self: center; color: var(--pale); }
+#centre { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } #centre > :not(#onglets) { grid-row: 2; } #accueil { place-self: center; color: var(--pale); }
+#onglets { display: flex; overflow-x: auto; scrollbar-width: thin; background: var(--bloc); border-bottom: 1px solid var(--trait); }
+.onglet { display: flex; align-items: center; flex: none; border-right: 1px solid var(--trait); border-top: 2px solid transparent; } .onglet button { border: 0; background: none; border-radius: 0; color: var(--pale); } .onglet [role=tab] { padding: 6px 2px 6px 10px; } .onglet .croix { padding: 2px 8px; }
+.onglet:hover button, .onglet [aria-selected=true] { color: var(--encre); } .onglet:has([aria-selected=true]) { background: var(--fond); border-top-color: var(--accent); } .onglet .croix:hover { color: var(--accent); } .onglet :focus-visible { outline-offset: -2px; } .icone { display: inline-block; min-width: 1.2em; margin-right: 5px; color: var(--accent); }
 #texte { display: flex; flex-direction: column; min-height: 0; } #texte .barre { padding: 6px 10px; } #c-plan { max-width: 220px; }
 #code { flex: 1; min-height: 0; overflow: hidden; border-top: 1px solid var(--trait); border-bottom: 1px solid var(--trait); }
 .etat { color: var(--pale); justify-content: space-between; min-height: 32px; flex-wrap: nowrap; } #c-place { white-space: nowrap; } #c-fautes { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } #c-fautes.faute, #f-faute { color: #ff9b9b; }

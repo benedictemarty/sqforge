@@ -40,6 +40,18 @@ Un projet réunit tout : code, sprites, images, tuiles, cartes, musiques et brui
 - **Fiche du projet** : nom et supports, sources à compiler en C, et la liste des ressources avec leurs emplois dans le code. Une ressource sans emploi prend quand même de la place dans le programme. Un clic sur un nom l'ouvre.
 - **Exporter le projet** donne un fichier `.zip` avec tout, sauf `build/`. **Importer un projet** le recrée ; si le nom est pris, la copie s'appelle `mine2`, et rien n'est remplacé.
 
+### Les onglets
+
+Chaque fichier ouvert a son onglet, et la fiche du projet aussi. On y retrouve la ressource comme on l'a laissée : annulation, zoom, place, sprite ou tuile choisis. Quitter un onglet enregistre. Le projet rouvert retrouve ses onglets, sans les annulations.
+
+| Geste ou touches | Effet |
+|---|---|
+| clic ; Alt+Page suivante, Alt+Page précédente | changer d'onglet |
+| × ; clic du milieu ; Alt+W | fermer l'onglet ; le fichier reste dans le projet |
+| tirer l'onglet ; Alt+Maj+Page suivante ou précédente | le déplacer |
+
+Un fichier modifié par un autre programme est relu quand on revient à son onglet ; l'annulation repart alors de zéro.
+
 ### L'éditeur de code
 
 Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile une copie du projet à chaque pause. En bas, la taille du programme ou le nombre de fautes.

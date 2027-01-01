@@ -33,6 +33,8 @@ Aucun programme extérieur n'est lancé, sauf CMOC pour le C et Phosquale pour `
 
 **Éditeur de code.** CodeMirror 6 est embarqué (`web/codemirror.js`, fait par `make editeur` depuis `outils/editeur`) : l'atelier ne demande rien au réseau. `aide.go` lit noms et explications dans `squale.h`, `biblio/asm` et `dessins/` : rien n'est recopié, sauf les explications des instructions du 6809. `essaie` compile une copie du projet dans un dossier temporaire pour signaler les fautes pendant la frappe. Dans `web/atelier.js`, chaque ouverture porte un numéro (`tour`) : si une autre commence pendant l'attente du serveur, elle s'arrête.
 
+**Onglets.** `web/onglets.js` ne connaît que la liste des noms, gardée par projet dans le navigateur. `atelier.js` n'a qu'une ressource ouverte à la fois : en la quittant, il l'enregistre, puis `retient` son état (`gardes`) avec le texte du fichier ; en revenant, cet état ne sert que si le fichier a toujours ce texte. Une ouverture recommence si l'ancienne ressource a été retouchée pendant l'attente du serveur, et un enregistrement attend la fin du précédent.
+
 **BASIC.** Pendant la construction, le 6809 simulé tape le source dans SQLBasic. La forge relève ensuite le programme traduit, la table des symboles et leurs trois pointeurs : ce que `CSAVE` mettrait sur une cassette. L'image de SQLBasic est modifiée en trois endroits, trouvés par sa table de symboles :
 - `hinit` : le haut de la mémoire descend sous le bloc des dessins ; la frappe simulée se fait déjà avec cette valeur, car les symboles sont rangés dessous et le programme contient leurs adresses ;
 - `hkey` : va à `crochet`, qui tape `RUN` ;

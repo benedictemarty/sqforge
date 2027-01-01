@@ -1,18 +1,18 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 'use strict';
 const $ = id => document.getElementById(id);
-const E = { projet: '', fichier: '', neuf: false, couleurs: [], emulateur: false, mode: '', sprites: null, image: null, til: null, carte: null, jeux: {}, signe: '.', n: 0, outil: 'crayon', c: '0', passe: [], futur: [] };
+const E = { projet: '', fichier: '', neuf: false, couleurs: [], emulateur: false, mode: '', lu: '', sprites: null, image: null, til: null, carte: null, jeux: {}, signe: '.', n: 0, outil: 'crayon', c: '0', passe: [], futur: [] };
 
 function journal(t, faute = false) { $('journal').textContent = t; $('journal').classList.toggle('faute', faute); }
 async function api(chemin, options = {}) {
   const r = await fetch('/api/' + chemin, options), type = r.headers.get('Content-Type') || '';
   const d = type.includes('json') ? await r.json() : await r.text();
-  if (!r.ok) throw new Error(d.erreur || r.statusText);
+  if (!r.ok) throw Object.assign(new Error(d.erreur || r.statusText), { code: r.status });
   return d;
 }
 const url = f => `projets/${E.projet}/fichiers/${f}`;
 const surete = f => async (...a) => { try { await f(...a); } catch (e) { journal(e.message, true); } };
-function marque(v) { E.neuf = v; $('enregistrer').textContent = v ? 'Enregistrer •' : 'Enregistrer'; }
+function marque(v) { E.neuf = v; $('enregistrer').textContent = v ? 'Enregistrer •' : 'Enregistrer'; Onglets.neuf(v); }
 
 function demande(titre, texte, langage = false) {
   const d = $('dialogue');
@@ -40,14 +40,37 @@ async function ouvreProjet(nom) {
   E.fichier = '';
   const l = await fichiers();
   if (moi !== tour) return;
-  Code.oublie();
-  await ouvre(l.find(f => /^src\/main\./.test(f)) || l[0]);
+  Code.quitte(); Code.oublie(); gardes.clear();
+  await vaOnglet(Onglets.charge(nom, l) || l.find(f => /^src\/main\./.test(f)) || l[0]);
 }
-const GENRES = [['Code', /^src\//, ''], ['Sprites', /\.spr$/, 'spr'], ['Images', /\.img$/, 'img'], ['Tuiles', /\.til$/, 'til'], ['Cartes', /\.map$/, 'map'], ['Musiques', /\.mus$/, 'mus'], ['Bruitages', /\.son$/, 'son'], ['Réglages', /./, null]];
+/* ---------- onglets : on retrouve chaque ressource comme on l'a laissée, si son fichier n'a pas changé ---------- */
+const gardes = new Map();
+function retient() {
+  if (!E.fichier) return;
+  if (E.mode === 'studio') gardes.set(E.fichier, { lu: E.lu, studio: Studio.garde() });
+  else if (E.mode !== 'texte') gardes.set(E.fichier, { lu: E.lu, dessin: Object.fromEntries(['mode', 'sprites', 'image', 'til', 'carte', 'n', 'signe', 'passe', 'futur'].map(k => [k, E[k]])), zoom: $('zoom').value, x: $('toile').scrollLeft, y: $('toile').scrollTop });
+}
+function quitte() { trace = null; retient(); Studio.ferme(); Code.quitte(); E.fichier = ''; }
+async function vaOnglet(f) {
+  if (f === Onglets.FICHE) return fiche();
+  if (f) return ouvre(f);
+  const moi = ++tour;                                             /* plus rien d'ouvert */
+  await enregistre();
+  if (moi !== tour) return;
+  quitte(); E.mode = ''; marque(false); courante(''); panneau('accueil'); $('accueil').textContent = 'Choisissez une ressource dans la colonne de gauche.';
+}
+async function fermeOnglet(f) {
+  const actif = f === Onglets.etat.actif;
+  if (actif) await vaOnglet(Onglets.voisin(f));
+  if (actif && f === Onglets.etat.actif && (E.fichier === f || E.mode === 'fiche' && f === Onglets.FICHE)) return;      /* une autre ouverture est passée devant */
+  Onglets.retire(f); gardes.delete(f); Code.oublie(f);
+}
+function courante(f) { for (const b of document.querySelectorAll('#fichiers [data-f]')) b.setAttribute('aria-current', b.dataset.f === f); }
+const GENRES = [['Code', /^src\//, '', '{}'], ['Sprites', /\.spr$/, 'spr', '▚'], ['Images', /\.img$/, 'img', '▣'], ['Tuiles', /\.til$/, 'til', '▦'], ['Cartes', /\.map$/, 'map', '◫'], ['Musiques', /\.mus$/, 'mus', '♪'], ['Bruitages', /\.son$/, 'son', '≋'], ['Réglages', /./, null, '≡']];
 async function fichiers() {
   const nom = E.projet, l = await api('projets/' + nom), pris = new Set();
   if (nom !== E.projet) return l;
-  E.liste = l;
+  E.liste = l; Onglets.elague(nom, l);
   const ligne = f => {
     const li = document.createElement('li'), b = document.createElement('button');
     b.textContent = f.split('/').pop(); b.title = f; b.dataset.f = f; b.setAttribute('aria-current', f === E.fichier); b.onclick = surete(() => ouvre(f)); li.append(b);
@@ -56,10 +79,11 @@ async function fichiers() {
       x.textContent = '×'; x.title = `Retirer ${f} (gardé dans build/corbeille)`; x.setAttribute('aria-label', x.title);
       x.onclick = surete(async () => {
         await enregistre();
-        await api(url(f), { method: 'DELETE' }); Code.oublie(f);
-        const l = await fichiers();
-        if (E.fichier === f) { E.fichier = ''; await ouvre(l.find(g => /^src\/main\./.test(g)) || 'sqforge.toml'); }
-        else if (E.mode === 'fiche') await fiche();
+        const v = Onglets.voisin(f), actif = E.fichier === f;
+        await api(url(f), { method: 'DELETE' });
+        await fichiers();
+        if (actif) await vaOnglet(v); else if (E.mode === 'fiche') await fiche();
+        gardes.delete(f); Code.oublie(f);
       });
       li.append(x);
     }
@@ -81,12 +105,9 @@ function panneau(nom) { for (const p of ['accueil', 'texte', 'dessin', 'studio',
 async function fiche() {
   if (!E.projet) throw new Error('aucun projet');
   const moi = ++tour;
-  await enregistre();
-  const f = await lisFiche();
-  if (moi !== tour) return;
-  Studio.ferme(); Code.quitte();
-  E.fichier = ''; E.mode = 'fiche'; marque(false); panneau('fiche');
-  for (const b of document.querySelectorAll('#fichiers [data-f]')) b.setAttribute('aria-current', false);
+  let f;
+  do { await enregistre(); f = await lisFiche(); if (moi !== tour) return; } while (E.neuf && E.fichier);
+  quitte(); E.mode = 'fiche'; marque(false); Onglets.montre(Onglets.FICHE); panneau('fiche'); courante('');
   $('f-titre').textContent = `${E.projet} : ${{ asm: 'assembleur', c: 'C', basic: 'BASIC' }[f.langage] || 'réglages à corriger'}`; $('f-faute').textContent = f.faute || ''; $('f-reglages').hidden = !!f.faute;
   $('f-nom').value = f.nom; for (const c of document.querySelectorAll('#f-reglages [value]')) c.checked = f.supports.includes(c.value);
   $('f-sources').hidden = f.langage !== 'c';
@@ -101,47 +122,58 @@ async function fiche() {
 }
 async function ouvre(f, nom) {
   const moi = ++tour;
-  await enregistre();
-  if (moi !== tour) return;
-  const [t, fi] = await Promise.all([api(url(f)), lisFiche()]);
-  if (moi !== tour) return;
-  Studio.ferme(); Code.quitte();
-  E.fichier = f; E.passe = []; E.futur = []; E.mode = 'texte'; E.sprites = E.image = E.til = E.carte = null;
+  let t, fi, j;
+  do {                                                            /* encore, si l'on a retouché l'ancien fichier pendant l'attente */
+    await enregistre();
+    if (moi !== tour) return;
+    try { [t, fi, j] = await Promise.all([api(url(f)), lisFiche(), f.endsWith('.map') && jeux()]); } catch (e) { if (e.code === 404 && moi === tour) { Onglets.retire(f); await fichiers(); } throw e; }
+    if (moi !== tour) return;
+  } while (E.neuf && E.fichier);
+  quitte();
+  let g = gardes.get(f); if (g && g.lu !== t) g = null;
+  E.fichier = f; E.lu = t; E.passe = []; E.futur = []; E.mode = 'texte'; E.sprites = E.image = E.til = E.carte = null;
   try {
-    if (f.endsWith('.spr')) { E.sprites = Dessin.litSprites(t); E.mode = 'sprites'; E.n = 0; }
-    if (f.endsWith('.til')) { E.til = Dessin.litTuiles(t); E.mode = 'tuiles'; E.n = 0; }
+    if (g && g.dessin && !f.endsWith('.map')) Object.assign(E, g.dessin);
+    else if (f.endsWith('.spr')) { E.sprites = Dessin.litSprites(t); E.mode = 'sprites'; E.n = 0; }
+    else if (f.endsWith('.til')) { E.til = Dessin.litTuiles(t); E.mode = 'tuiles'; E.n = 0; }
     if (f.endsWith('.map')) {
       const c = Dessin.litCarte(t);
-      const j = await jeux();
-      if (moi !== tour) return;
       E.jeux = j;
       if (!E.jeux[c.jeu]) throw new Error(`tuiles « ${c.jeu} » absentes de dessins/*.til`);
       const s = c.p.flat().find(x => !E.jeux[c.jeu].tuiles.some(u => u.signe === x));
       if (s) throw new Error(`« ${s} » n'est pas une tuile de ${c.jeu}`);
       E.carte = c; E.mode = 'carte'; E.signe = E.jeux[c.jeu].tuiles[Math.min(1, E.jeux[c.jeu].tuiles.length - 1)].signe;
+      if (g && g.dessin) {                                        /* les tuiles ont pu changer entre-temps */
+        const la = x => E.jeux[c.jeu].tuiles.some(u => u.signe === x), { carte, signe, passe, futur } = g.dessin;
+        E.carte = carte; if (la(signe)) E.signe = signe; if ([...passe, ...futur].every(([, p]) => p.every(r => r.every(la)))) Object.assign(E, { passe, futur });
+      }
     }
-    if (/\.(mus|son)$/.test(f)) { Studio.ouvre(f.endsWith('.mus') ? 'musique' : 'sons', t); E.mode = 'studio'; }
-    if (f.endsWith('.img')) { E.image = Dessin.litImage(t); E.mode = 'image'; }
+    if (/\.(mus|son)$/.test(f)) { Studio.ouvre(f.endsWith('.mus') ? 'musique' : 'sons', t, g && g.studio); E.mode = 'studio'; }
+    else if (f.endsWith('.img') && !E.image) { E.image = Dessin.litImage(t); E.mode = 'image'; }
   } catch (e) { E.mode = 'texte'; E.sprites = E.image = E.til = E.carte = null; journal(`${f} : ${e.message} ; ouvert comme un texte`, true); }
-  for (const b of document.querySelectorAll('#fichiers [data-f]')) b.setAttribute('aria-current', b.dataset.f === f);
+  Onglets.montre(f); courante(f);
   panneau({ texte: 'texte', studio: 'studio' }[E.mode] || 'dessin'); $('choix-sprite').hidden = !liste(); $('zone-glisse').hidden = E.mode !== 'sprites'; $('zone-genre').hidden = E.mode !== 'tuiles';
   $('palette').hidden = E.mode === 'carte'; $('tuiles').hidden = $('zone-jeu').hidden = E.mode !== 'carte'; $('tourne').hidden = E.mode === 'carte'; $('quoi').textContent = E.mode === 'tuiles' ? 'Tuile' : 'Sprite';
   if (E.mode === 'texte') Code.ouvre(f, t, fi);
-  else if (E.mode === 'studio') { if (nom) Studio.choisit(nom); Studio.montre(); }
+  else if (E.mode === 'studio') { if (nom) Studio.choisit(nom); Studio.montre(g && g.studio); }
   else {
     if (E.mode === 'sprites' && !E.sprites.sprites.length) E.sprites.sprites.push({ nom: 'dessin', l: 16, h: 16, glisse: [], p: Dessin.vide(16, 16) });
     if (nom && liste()) E.n = Math.max(0, liste().findIndex(x => x.nom === nom));
-    $('zoom').value = { image: 3, carte: 2 }[E.mode] || 20; if (E.mode === 'carte') faitTuiles(); montre();
+    $('zoom').value = g && g.dessin ? g.zoom : { image: 3, carte: 2 }[E.mode] || 20; if (E.mode === 'carte') faitTuiles(); montre();
+    $('toile').scrollLeft = g && g.x || 0; $('toile').scrollTop = g && g.y || 0;
   }
   marque(false);
 }
+let envoi = Promise.resolve();                                    /* un enregistrement à la fois ; on attend celui qui est parti */
 async function enregistre() {
+  await envoi.catch(() => {});
   if (!E.neuf || !E.fichier) return;
   if (E.mode === 'sprites') lisGlisse();
   const t = E.mode === 'texte' ? Code.texte() : { image: () => Dessin.ecritImage(E.image), sprites: () => Dessin.ecritSprites(E.sprites), tuiles: () => Dessin.ecritTuiles(E.til), carte: () => Dessin.ecritCarte(E.carte), studio: Studio.texte }[E.mode]();
   const f = E.fichier;
   marque(false);
-  try { await api(url(f), { method: 'PUT', body: t }); } catch (e) { marque(true); throw e; }
+  envoi = api(url(f), { method: 'PUT', body: t });
+  try { await envoi; E.lu = t; } catch (e) { marque(true); throw e; }
   if (E.mode === 'sprites') try { $('info').textContent = (await api('sprites', { method: 'POST', body: t })).message; } catch (e) { journal(e.message, true); }
 }
 /* ---------- construction ---------- */
@@ -409,7 +441,7 @@ function branche() {
   });
   addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || $('dialogue').open) return;
-    const k = e.key.toLowerCase(), b = { s: 'enregistrer', b: 'construire', enter: 'lancer' }[k] || (!['texte', 'fiche'].includes(E.mode) && document.activeElement.tagName !== 'INPUT' && { z: E.mode === 'studio' ? 's-defait' : 'defait', y: E.mode === 'studio' ? 's-refait' : 'refait' }[k]);
+    const k = e.key.toLowerCase(), b = { s: 'enregistrer', b: 'construire', enter: 'lancer' }[k] || (!['', 'texte', 'fiche'].includes(E.mode) && document.activeElement.tagName !== 'INPUT' && { z: E.mode === 'studio' ? 's-defait' : 'defait', y: E.mode === 'studio' ? 's-refait' : 'refait' }[k]);
     if (b) { e.preventDefault(); $(b).click(); }
   });
   addEventListener('beforeunload', e => { if (E.neuf) e.preventDefault(); });
@@ -417,6 +449,7 @@ function branche() {
 Code.branche({ marque: () => marque(true), journal, surete, ouvre, verifie: (fichier, texte) => api(`projets/${E.projet}/verifier`, { method: 'POST', body: JSON.stringify({ fichier, texte }) }),
   textes: async () => Object.fromEntries(await Promise.all(E.liste.filter(f => /^src\//.test(f)).map(async f => [f, await api(url(f))]))) });
 Studio.branche({ marque: () => marque(true), journal, surete });
+Onglets.branche({ va: surete(vaOnglet), ferme: surete(fermeOnglet), icone: f => f === Onglets.FICHE ? '☰' : GENRES.find(x => x[1].test(f))[3] });
 surete(async () => {
   const e = await api('etat');
   E.couleurs = e.couleurs; E.emulateur = e.emulateur; branche();

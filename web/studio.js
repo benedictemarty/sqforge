@@ -54,7 +54,9 @@ const Studio = (() => {
   function suiteChange() { hote.marque(); if (S.joue) envoie({ air: S.air }); montre(); }
   function change(f) { const avant = texte(); try { f(); } catch (e) { lit(avant); montre(); throw e; } retiens(avant); montre(); }
   function remonte(de, vers) { if (!de.length) return; vers.push(texte()); lit(de.pop()); suiteChange(); }
-  function ouvre(mode, t) { Object.assign(S, { mode, n: 0, curseur: 0, sel: null, passe: [], futur: [], place: -1, joue: false }); lit(t); }
+  function ouvre(mode, t, g) { Object.assign(S, { mode, n: 0, curseur: 0, sel: null, passe: [], futur: [], place: -1, joue: false }, g && g.etat); lit(t); if (g) $('s-zoom').value = g.zoom; }
+  const garde = () => ({ etat: Object.fromEntries(['n', 'curseur', 'sel', 'voix', 'ins', 'vue', 'passe', 'futur'].map(k => [k, S[k]])), zoom: $('s-zoom').value, x: zone().scrollLeft, y: zone().scrollTop });
+  function revient(g) { entree(); if (g) { zone().scrollLeft = g.x; zone().scrollTop = g.y; dessine(); } }
   function ferme() { if (S.mode) { envoie({ arrete: true }); S.joue = false; S.mode = ''; presse = null; geste = null; } }
 
   /* ---------- notes ---------- */
@@ -429,5 +431,5 @@ const Studio = (() => {
     courbes();
   }
   const choisit_effet = nom => { if (S.mode === 'sons') S.n = Math.max(0, S.effets.findIndex(e => e.nom === nom)); };
-  return { branche, ouvre, ferme, choisit: choisit_effet, texte, montre: entree, etat: S };
+  return { branche, ouvre, ferme, choisit: choisit_effet, texte, montre: revient, garde, etat: S };
 })();

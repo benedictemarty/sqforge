@@ -66,7 +66,7 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     const bord = await oz(8, 45); await tire([bord[0] + 7, bord[1]], [bord[0] + 7 + 36, bord[1]]); await tient('0/0 E-4P', '2/0 ====', '5/0 A-4P', '11/0 ====');
     await p.click('#s-defait'); await p.click('#s-defait'); await p.click('#s-refait'); await tient('0/0 E-4P', '2/0 ====', '5/0 A-4P', '9/0 ====');
     await p.mouse.click(...await oz(0, 40), { button: 'right' }); await tient('5/0 A-4P', '9/0 ====');
-    await p.keyboard.down('Shift'); await tire(await oz(5, 50), await oz(9, 50)); await p.keyboard.up('Shift');
+    await p.keyboard.down('Shift'); await tire(await oz(5, 47), await oz(9, 47)); await p.keyboard.up('Shift');
     await p.keyboard.press('ArrowUp'); await p.keyboard.press('Shift+ArrowDown'); await tient('5/0 A#3P', '9/0 ====');
     await p.keyboard.press('Control+d'); await tient('5/0 A#3P', '9/0 ====', '10/0 A#3P', '14/0 ====');
     await p.click('[data-vue=grille]'); await p.keyboard.press('Home'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('KeyZ'); await p.keyboard.press('KeyW'); await p.keyboard.press('Digit1');

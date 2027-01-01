@@ -12,6 +12,7 @@ part langues node --test tests/test_langues.js
 part son node --test tests/test_son.js
 part code node tests/test_code.js
 part atelier node tests/test_atelier.js
+part onglets node tests/test_onglets.js
 wait
 r=0
 for c in "$t"/*.code; do

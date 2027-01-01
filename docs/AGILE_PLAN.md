@@ -48,6 +48,12 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 |---|---|
 | 2.3 Mon programme BASIC est embarqué déjà traduit : il démarre aussitôt et son texte ne prend plus de mémoire | `biblio_test.go` (programme traduit, démarrage), `chaine_test.go` |
 
+## Itération 7, version 0.7.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.10 Chaque ressource ouverte a son onglet, et je la retrouve comme je l'ai laissée | `test_onglets.js` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |
@@ -55,3 +61,4 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 | 2.4 Fichiers de données sur la disquette | scores, niveaux |
 | 2.5 Débogueur de Phosquale depuis l'atelier | points d'arrêt par étiquette |
 | 2.6 Essai sur un vrai Squale ou sur FPGA | rien n'y a été essayé |
+| 2.11 Deux onglets côte à côte | voir la carte en écrivant le code |
