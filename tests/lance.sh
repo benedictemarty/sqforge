@@ -3,7 +3,15 @@
 # Tous les essais, un processus par part ; les parts sont indépendantes. Rend 1 si l'une échoue.
 cd "$(dirname "$0")/.." || exit 1
 t=$(mktemp -d) && trap 'rm -rf "$t"' EXIT
-part() { n=$1; shift; ( "$@" > "$t/$n" 2>&1; echo $? > "$t/$n.code" ) & }
+# Au plus $max parts à la fois (défaut : nombre de cœurs, plafonné à 4) pour ménager la machine ; ESSAIS_MAX pour régler.
+max=${ESSAIS_MAX:-$(n=$(nproc 2>/dev/null || echo 4); [ "$n" -gt 4 ] && echo 4 || echo "$n")}
+njobs=0
+part() {
+  n=$1; shift
+  ( "$@" > "$t/$n" 2>&1; echo $? > "$t/$n.code" ) &
+  njobs=$((njobs + 1))
+  [ "$njobs" -ge "$max" ] && { wait; njobs=0; }
+}
 forme() { l=$(gofmt -l cmd internal ./*.go) && [ -z "$l" ] && go vet ./... && echo OK && return; echo "à passer par gofmt : $l"; return 1; }
 part forme forme
 part forge go test -count=1 ./...
