@@ -177,6 +177,30 @@ func ressources(d string) []Ressource {
 	return r
 }
 
+// ressourcesBiblio liste les ressources d'une bibliothèque telles qu'elles se voient d'un
+// projet : sans fichier ouvrable (F vide), le détail nomme la bibliothèque, et les emplois
+// sont comptés dans les sources du projet, pas dans celles de la bibliothèque.
+func ressourcesBiblio(projet, biblio string) []Ressource {
+	r := ressources(biblio)
+	nom := filepath.Base(biblio)
+	textes := ""
+	l, _ := os.ReadDir(filepath.Join(projet, "src"))
+	for _, e := range l {
+		textes += lisTout(filepath.Join(projet, "src", e.Name())) + "\n"
+	}
+	for i := range r {
+		x := &r[i]
+		x.F = ""
+		if x.D != "" {
+			x.D = "bibliothèque " + nom + " · " + x.D
+		} else {
+			x.D = "bibliothèque " + nom
+		}
+		x.U = len(regexp.MustCompile(`\b(?:`+strings.Join(append([]string{x.N}, x.X...), "|")+`)\b`).FindAllString(textes, -1))
+	}
+	return r
+}
+
 var (
 	reFonctionC = re(`(?m)^([a-z]\w*) \**(\w+)\((.*?)\);[ \t]*(?:/\* (.*?) \*/)?$`)
 	reEnumC     = re(`enum \{(.*?)\}`)

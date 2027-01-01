@@ -27,6 +27,7 @@ var (
 	extension = map[string]string{"cartouche": ".rom", "cassette": ".wav", "disquette": ".imd"}
 
 	reNom    = re(`^[A-Za-z][A-Za-z0-9]{0,7}$`)
+	reBiblio = re(`^[A-Za-z][A-Za-z0-9_-]{0,31}$`)                                                                        // nom de bibliothèque partagée
 	reSource = re(`^(sqforge\.toml|(src|dessins)/[A-Za-z0-9_-]{1,40}\.(asm|inc|c|h|bas|spr|img|til|map|mus|son|dat|txt))$`) // fichiers d'un projet
 )
 
@@ -35,7 +36,17 @@ type Projet struct {
 	Dossier, Nom, Langage string
 	Sources               []string // chemins complets
 	Supports              []string
-	compilateur           string // ce qu'a dit cmoc
+	Bibliotheques         []string // dossiers des bibliothèques partagées employées
+	compilateur           string   // ce qu'a dit cmoc
+}
+
+// racineBibliotheques : où vivent les bibliothèques partagées. Par défaut, un dossier
+// « bibliotheques » à côté des projets ; $SQUALE_BIBLIO le remplace.
+func racineBibliotheques(projet string) string {
+	if r := os.Getenv("SQUALE_BIBLIO"); r != "" {
+		return r
+	}
+	return filepath.Join(filepath.Dir(projet), "bibliotheques")
 }
 
 // Ouvre lit les réglages d'un projet.
@@ -94,6 +105,26 @@ func Ouvre(dossier string) (*Projet, error) {
 	if len(p.Supports) == 0 || slices.ContainsFunc(p.Supports, func(s string) bool { return !slices.Contains(Supports, s) }) {
 		return nil, faute(`sqforge.toml : supports = ["cartouche", "cassette", "disquette"], au moins un`)
 	}
+	if v, oui := m["bibliotheques"]; oui {
+		noms, _ := v.([]string)
+		racine := racineBibliotheques(d)
+		for _, nom := range noms {
+			if !reBiblio.MatchString(nom) {
+				return nil, faute("sqforge.toml : bibliothèque « %s » : une lettre, puis lettres, chiffres, « - » ou « _ »", nom)
+			}
+			b := filepath.Join(racine, nom)
+			if r, err := filepath.EvalSymlinks(b); err == nil {
+				b = r
+			}
+			if !dedans(racine, b) {
+				return nil, faute("sqforge.toml : bibliothèque « %s » : hors du dossier des bibliothèques", nom)
+			}
+			if i, err := os.Stat(b); err != nil || !i.IsDir() {
+				return nil, faute("sqforge.toml : bibliothèque « %s » introuvable dans %s", nom, racine)
+			}
+			p.Bibliotheques = append(p.Bibliotheques, b)
+		}
+	}
 	return p, nil
 }
 
@@ -106,13 +137,16 @@ func (p *Projet) Relatif(f string) string {
 	return filepath.ToSlash(r)
 }
 
-// dessins rend les fichiers de dessins/ de cette extension, triés.
+// dessins rend les fichiers de dessins/ de cette extension : ceux du projet d'abord,
+// puis ceux de ses bibliothèques partagées. Un nom en double est signalé en aval.
 func (p *Projet) dessins(ext string) []string {
-	l, _ := os.ReadDir(filepath.Join(p.Dossier, "dessins"))
 	var r []string
-	for _, e := range l {
-		if strings.HasSuffix(e.Name(), ext) {
-			r = append(r, filepath.Join(p.Dossier, "dessins", e.Name()))
+	for _, base := range append([]string{p.Dossier}, p.Bibliotheques...) {
+		l, _ := os.ReadDir(filepath.Join(base, "dessins"))
+		for _, e := range l {
+			if strings.HasSuffix(e.Name(), ext) {
+				r = append(r, filepath.Join(base, "dessins", e.Name()))
+			}
 		}
 	}
 	return r
@@ -169,7 +203,7 @@ func (p *Projet) regle(reglages map[string]any) error {
 		if l, oui := v.([]any); oui {
 			bon = !slices.ContainsFunc(l, func(x any) bool { _, oui := x.(string); return !oui })
 		}
-		if !bon || cle != "nom" && cle != "supports" && cle != "sources" {
+		if !bon || cle != "nom" && cle != "supports" && cle != "sources" && cle != "bibliotheques" {
 			return faute("réglage « %s » incorrect", cle)
 		}
 		ligne := cle + " = " + enJSON(v)

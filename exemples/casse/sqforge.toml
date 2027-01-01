@@ -1,0 +1,3 @@
+nom = "CASSE"
+langage = "basic"
+supports = ["cartouche", "cassette", "disquette"]

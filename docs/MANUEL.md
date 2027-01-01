@@ -17,6 +17,7 @@ nom = "JEU"                     # huit lettres ou chiffres au plus ; c'est aussi
 langage = "c"                   # asm, c ou basic
 supports = ["cartouche", "cassette", "disquette"]
 sources = ["src/main.c", "src/niveaux.c"]     # facultatif ; plusieurs en C seulement
+bibliotheques = ["commun"]                    # facultatif ; ressources partagées entre projets
 ```
 
 `sqforge aide` montre toutes les commandes.
@@ -26,6 +27,23 @@ sources = ["src/main.c", "src/niveaux.c"]     # facultatif ; plusieurs en C seul
 | cartouche | `.rom`, 64 Ko au plus | démarre seule |
 | cassette | `.wav` | commande `E` du moniteur ; environ 90 secondes de bande pour 10 Ko |
 | disquette | `.imd`, format FLEX | démarre seule ; le programme y est un fichier `.CMD` |
+
+### Bibliothèques partagées
+
+Pour réutiliser des ressources d'un projet à l'autre au lieu de les recopier, on les met dans une **bibliothèque** : un dossier `dessins/` (sprites, images, tuiles, cartes, musiques, bruitages) rangé à côté des projets, sous `bibliotheques/`.
+
+```
+bibliotheques/
+  commun/
+    dessins/*.spr *.son ...
+JEU/
+  sqforge.toml        # bibliotheques = ["commun"]
+  ...
+```
+
+Un projet déclare `bibliotheques = ["commun", ...]` dans son `sqforge.toml` : les ressources de ces bibliothèques s'ajoutent aux siennes, utilisables par leur nom (`#SPRITE coeur,…` en BASIC, comme si elles étaient dans le projet) et proposées par l'autocomplétion de l'éditeur. Un nom de ressource employé à la fois dans le projet et dans une bibliothèque est une faute. L'emplacement par défaut, `bibliotheques/` à côté des projets, se change avec la variable d'environnement `SQUALE_BIBLIO`.
+
+Cette première étape partage les **ressources** ; le partage de code (assembleur, C, BASIC) viendra ensuite (voir `docs/adr/0005-bibliotheques.md`).
 
 ## Atelier
 

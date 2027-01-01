@@ -79,8 +79,19 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 |---|---|
 | 2.13 Le panneau de la machine s'escamote quand elle est éteinte, pour laisser la place à l'éditeur ; je le montre ou le cache, et je règle sa largeur | `test_atelier.js` |
 
+## Itération 12, version 0.12.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 3.1 Je partage des ressources (sprites, sons, cartes…) entre projets par une bibliothèque commune, employées par leur nom et proposées à l'autocomplétion | `biblio_partage_test.go` |
+
+Épopée « Bibliothèques réutilisables » (conception : `docs/adr/0005-bibliotheques.md`).
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |
 |---|---|
+| 3.2 Partage de code assembleur et C par bibliothèque (`INCLUDE`, `-I`, `.c` liés) | réutiliser des routines, pas seulement des dessins |
+| 3.3 BASIC par labels : `GOTO`/`GOSUB` visent des étiquettes, la forge numérote en interne | préalable au partage de code BASIC, utile en soi |
+| 3.4 `#import` d'une bibliothèque BASIC, labels préfixés | réutiliser du code BASIC |
 | 2.6 Essai sur un vrai Squale ou sur FPGA | rien n'y a été essayé |

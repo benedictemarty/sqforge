@@ -307,6 +307,9 @@ func (s *Atelier) api(w http.ResponseWriter, methode string, mots []string, corp
 			for _, x := range p.Sources {
 				f.Sources = append(f.Sources, p.Relatif(x))
 			}
+			for _, b := range p.Bibliotheques {
+				f.Ressources = append(f.Ressources, ressourcesBiblio(d, b)...)
+			}
 		} else if e, oui := enErreur(err); oui { // réglages fautifs : les ressources se montrent quand même
 			f.Faute = string(e)
 		} else {
