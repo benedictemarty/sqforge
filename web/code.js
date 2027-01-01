@@ -85,6 +85,7 @@ const Code = (() => {
     if (S.genre === 'basic') {
       const r = /#(SPRITE|EFFACE|IMAGE|CARTE|MUSIQUE|BRUITAGE|POSE)\s+\w*$/.exec(avant);
       if (r) return { from, options: S.fiche.ressources.filter(x => x.s === DE[r[1]]).flatMap(x => x.s === 'tuiles' ? x.x : [x.n]).map(n => propose(S.noms.get(n))), validFor: /^\w*$/ };
+      if (/#(LIT|GARDE)\s+\w+[%$]?\s*,\s*\w*$/.test(avant)) return { from, options: S.fiche.ressources.filter(x => x.s === 'fichier').map(x => propose(S.noms.get(x.n))), validFor: /^\w*$/ };
       return { from, options: tous.filter(x => !x.f).map(x => propose(x, !/^[ \w]/.test(c.state.sliceDoc(c.pos, c.pos + 1)))), validFor: /^#?\w*\$?$/ };
     }
     const ici = Langues.symboles(c.state.doc.toString(), S.genre).filter(x => !S.noms.has(x.n));

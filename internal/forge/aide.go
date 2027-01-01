@@ -90,13 +90,13 @@ type Ressource struct {
 }
 
 var (
-	sortes = map[string]string{".spr": "sprite", ".img": "image", ".til": "tuiles", ".map": "carte", ".mus": "musique", ".son": "bruitage"}
+	sortes = map[string]string{".spr": "sprite", ".img": "image", ".til": "tuiles", ".map": "carte", ".mus": "musique", ".son": "bruitage", ".dat": "fichier"}
 
 	reResSprite = re(`^sprite (` + nomDessin + `) (\d+) (\d+)\s*$`)
 	reResGlisse = re(`^glisse (-?\d+) (-?\d+)`)
 	reResTuiles = re(`^tuiles (` + nomDessin + `) (\d+)`)
 	reResTuile  = re(`^tuile (\S) (` + nomDessin + `)(?: (\d+))?\s*$`)
-	reResAutre  = re(`^(image|carte|musique|effet) (` + nomDessin + `)\b(.*)`)
+	reResAutre  = re(`^(image|carte|musique|effet|fichier) (` + nomDessin + `)\b(.*)`)
 )
 
 // lisTout lit un fichier sans se plaindre : l'aide montre ce qu'elle peut.
@@ -117,6 +117,12 @@ func ressources(d string) []Ressource {
 		f, premier := "dessins/"+e.Name(), len(r)
 		ajoute := func(nom string, n int, detail string, x ...string) {
 			r = append(r, Ressource{N: nom, S: s, F: f, L: n, D: detail, X: append([]string{}, x...)})
+		}
+		if s == "fichier" {
+			if nom, o, err := litFichier(filepath.Join(d, f)); err == nil {
+				ajoute(nom, 1, fmt.Sprintf("%d octets sur la disquette", len(o)))
+				continue
+			}
 		}
 		for n, x := range lignes(lisTout(filepath.Join(d, f))) {
 			var dernier *Ressource
@@ -196,12 +202,12 @@ func routinesC() []Mot {
 		}
 	}
 	return append(r, Mot{N: "octet", S: "type", D: "0 à 255"}, Mot{N: "mot", S: "type", D: "0 à 65535"}, Mot{N: "rect_t", S: "type", D: "x, y du haut, l, h"},
-		Mot{N: "SOMBRE", S: "constante", D: "ajouté à une couleur, la rend sombre"}, Mot{N: "TAILLE_CARTE", S: "constante", D: "octets d'une carte, pour en garder une copie"})
+		Mot{N: "SOMBRE", S: "constante", D: "ajouté à une couleur, la rend sombre"}, Mot{N: "TAILLE_FICHIER", S: "constante", D: "octets d'un fichier de la disquette"}, Mot{N: "TAILLE_CARTE", S: "constante", D: "octets d'une carte, pour en garder une copie"})
 }
 
 var (
 	reRoutineAsm  = re(`(?m)((?:^;.*\n)+)^([a-z]\w*) `)
-	reInterne     = re(`^(car|mus|pol|spr)_`)
+	reInterne     = re(`^(car|mus|pol|spr|fic)_`)
 	reCite        = re(`« (\w+) »`)
 	reVariableAsm = re(`(?m)^(\w+)\s+(?:RMB|FCB|FDB)`)
 	reConstante   = re(`(?m)^([A-Z]\w*)\s+EQU\s+(\S+)[ \t]*(?:; *(.*))?$`)

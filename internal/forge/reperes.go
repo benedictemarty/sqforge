@@ -40,17 +40,18 @@ type Reperes struct {
 	Lignes    [][3]int       `json:"lignes"` // adresse, rang du fichier, ligne ; dans l'ordre des adresses
 	Fonctions []Fonction     `json:"fonctions"`
 	Variables []Variable     `json:"variables"`
+	Donnees   int            `json:"donnees"`         // fichiers de la disquette
 	Basic     map[string]int `json:"basic,omitempty"` // adresses dans SQLBasic
 }
 
-func avecReperes(r *Reperes, lancement int, m ...asm.Morceau) (*Programme, error) {
+func avecReperes(r *Reperes, d *Dessins, lancement int, m ...asm.Morceau) (*Programme, error) {
 	p, err := nouveauProgramme(lancement, m...)
 	if err != nil {
 		return nil, err
 	}
-	r.Entree = lancement
+	r.Entree, r.Donnees = lancement, len(d.fichiers)
 	slices.SortStableFunc(r.Lignes, func(a, b [3]int) int { return a[0] - b[0] })
-	p.Reperes = r
+	p.Reperes, p.dessins = r, d
 	return p, nil
 }
 

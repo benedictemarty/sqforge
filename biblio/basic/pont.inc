@@ -45,7 +45,7 @@ etat    FDB 0,0,0               ; fin du programme, bas et début des symboles,
 
 ; USR(n) : 0 à 99, sprite n en POSX, POSY ; 100 à 199, son effacement ; 200, attend l'image suivante ; 201, touches ;
 ; 202, genre de la tuile sous un point ; 203, son numéro ; 204, retrace le décor ; 205, déplace la vue ; 206, pose une tuile ;
-; 207, arrête le son ; 208, cadence ; 300 et plus, image ; 400, carte ; 500, musique ; 600, bruitage
+; 207, arrête le son ; 208, cadence ; 209 et 210, fichiers ; 300 et plus, image ; 400, carte ; 500, musique ; 600, bruitage
 pont    PSHS X,Y,U
         LDX CSIZE               ; la taille des caractères et le trait appartiennent au moniteur
         PSHS X
@@ -89,10 +89,14 @@ pon_j   LDB POSY
         JSR [,X]
         TFR D,X                 ; réponse de tuile_en : numéro, genre
         LDB pon_q
+        CMPB #209
+        BHS pon_v
         CMPB #203
         LBHI pon_0
         BEQ pon_g
         TFR X,D                 ; 202 : le genre est déjà dans B
+        BRA pon_h
+pon_v   TFR X,D                 ; fichiers : l'erreur est dans B
         BRA pon_h
 pon_g   TFR X,D
         TFR A,B
@@ -112,6 +116,10 @@ T_DEC   FCB 202
         FDB arrete
         FCB 208
         FDB pon_k
+        FCB 209
+        FDB pon_x
+        FCB 210
+        FDB pon_x
         FCB 0
 pon_q   RMB 1
 pon_k   STA cadence

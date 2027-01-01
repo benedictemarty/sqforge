@@ -82,6 +82,7 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 | F11 « Entrer » | ligne suivante, en entrant dans les sous-programmes |
 | Maj+F11 « Sortir » | aller jusqu'au retour du sous-programme |
 | « Instruction » | une instruction du 6809 |
+| « Redémarrer » | repartir du début, sans reconstruire |
 
 - **Variables** : celles du programme, avec leur valeur selon leur type, et en C celles de la fonction en cours. Ce qui a changé est en jaune. À l'arrêt, la souris sur un nom du source montre aussi sa valeur.
 - **surveiller** arrête le programme dès que la variable change.
@@ -211,6 +212,35 @@ A-4P A-2M C-3T
 
 Musique : nom et battements par pas ; instruments (signe, nom, volumes en hexadécimal) ; puis un pas par ligne : note, octave, instrument ; `....` rien, `====` coupure. Bruitage : par battement, période (fréquence = 109 375 / période ; 0 : pas de note), volume, bruit. Les commentaires après `;` sont lus, mais les éditeurs ne les gardent pas.
 
+## Fichiers de la disquette
+
+Un programme peut relire et garder des données sur sa disquette : scores, réglages, niveaux trop gros pour la mémoire. Chaque fichier est décrit dans `dessins/`, en `.dat` (« Données » dans l'atelier) :
+
+```
+; une note
+fichier scores
+mots 5000,3000,1000
+octets 1,2,$FF
+texte "AAA"
+place 100
+```
+
+`mots` : 16 bits ; `place` : octets à zéro. Le nom a huit lettres ou chiffres au plus ; sur la disquette, c'est `SCORES.DAT`. **Le fichier garde la taille décrite ici** : prévoir toute la place.
+
+| Langage | Lire | Garder |
+|---|---|---|
+| C | `e = lis_fichier(scores, tableau, n)` | `e = garde_fichier(scores, tableau, n)` |
+| Assembleur | `JSR lis_fichier` : X = `scores`, Y = mémoire, D = octets ; A = erreur | `JSR garde_fichier` |
+| BASIC | `#LIT E,scores,T%` | `#GARDE E,scores,T%` |
+
+- **Assembleur** : inclure `fichiers.inc`, avant `outils.inc`. **C** : `TAILLE_FICHIER(scores)` donne la taille.
+- **BASIC** : un tableau d'entiers (`T%`, un mot par élément) ou de réels (`T`, cinq octets), déjà dimensionné ; l'échange s'arrête au plus petit des deux. À deux dimensions, la dernière avance le plus vite.
+- **Erreurs** : 0 tout va bien ; 1 disquette du programme absente ; 2 secteur illisible ; 3 disquette protégée ; 4 plus d'octets que le fichier ; 5 (BASIC) tableau pas encore dimensionné. Toujours en tenir compte : le programme doit pouvoir continuer sans ses scores.
+- **Durée**, sous l'émulateur, moteur en marche : 2520 octets lus en 0,9 seconde, écrits et relus en 4,8. Compter une demi-seconde pour garder des scores. Le son est coupé pendant ce temps, et la musique reprend au `trame` suivant.
+- **Cartouche et cassette** : les données n'y sont pas. Le programme les trouve si la disquette du même projet est dans un lecteur ; sinon, erreur 1. Une disquette étrangère n'est jamais écrite.
+- **Dans l'atelier** : « Lancer » reconstruit la disquette, donc remet les fichiers à neuf ; « Redémarrer » repart du début avec la disquette telle que le programme l'a laissée. Elle n'est pas gardée quand on éteint.
+- Une coupure de courant pendant l'écriture peut abîmer le secteur en cours, jamais le programme ni le catalogue.
+
 ## Assembleur
 
 Modèle dans `modeles/asm`. Syntaxe : `NOM EQU`, `ORG`, `FCB`, `FDB`, `FCC "texte",0`, `RMB`, `INCLUDE` ; `$hex`, `%binaire`, `'c` ; une étiquette qui commence par un point est locale ; commentaires après `;`.
@@ -224,6 +254,7 @@ Commencer par `INCLUDE "depart.inc"`, qui va à l'étiquette `debut`. Finir par 
 | `image.inc` | `image` |
 | `decor.inc` | décors, avant `sprites.inc` |
 | `musique.inc` | musique et bruitages, avant `outils.inc` |
+| `fichiers.inc` | `lis_fichier`, `garde_fichier` ; avant `outils.inc` |
 | `sprites.inc` | `sprite`, `motif`, `disque`, `polygon`, `prend`, `pose`, `copie`, `touche` |
 | `outils.inc` | `prepare`, `efface`, `attente`, `trame`, `carre`, `ecris`, `dessin`, `touches`, `note`, `silence`, `son` |
 
@@ -240,6 +271,7 @@ Le compilateur est CMOC : un sous-ensemble du C, `int` de 16 bits. `#include "sq
 | Tracés | `couleur(c)`, `point`, `ligne`, `rectangle`, `disque`, `polygone`, `ecris`, `petit`, `nombre` |
 | Dessins | `sprite(x, y, balle)`, `sprite(x, y, balle_e)`, `image(x, y, titre)`, `collision(&a, &b)` |
 | Décor | voir « Décors en tuiles » |
+| Disquette | voir « Fichiers de la disquette » |
 | Son | `note(periode, volume)`, `son(registre, valeur)`, `silence()` |
 
 Dans un bloc `asm { }`, une variable nommée `x`, `y`, `a`, `b`… se confond avec un registre. `printf` n'est pas branché à l'écran : employer `ecris` et `nombre`.
@@ -257,6 +289,7 @@ Les numéros de ligne sont facultatifs (`LABEL` sert de repère), et une ligne q
 | `#TRAME` | attend l'image suivante |
 | `#CARTE`, `#VUE`, `#GENRE`, `#TUILE`, `#POSE`, `#RETRACE` | voir « Décors en tuiles » |
 | `#MUSIQUE`, `#BRUITAGE`, `#CADENCE`, `#SILENCE` | voir « Musique et bruitages » |
+| `#LIT`, `#GARDE` | voir « Fichiers de la disquette » |
 | `T=#TOUCHES` | 1 gauche, 2 droite, 4 tir, 8 haut, 16 bas, additionnés |
 
 Ils deviennent des `POKE` et des `USR` : la variable `ZZ` leur est réservée, et le vecteur de `USR` n'est plus libre. Le texte donné à SQLBasic est dans `build/tmp/programme.bas`.

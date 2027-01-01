@@ -111,6 +111,15 @@ const voulu = l => !process.argv[2] || process.argv[2] === l;
     await pas('ligne', 'main.bas:3'); a.equal(await v('B'), '-0.1'); await pas('entre', 'main.bas:7'); await pas('ligne', 'main.bas:8'); a.equal(await v('T'), '(3) 0 ; 7.5 ; 0 ; 0'); a.match(await v('N$'), /^\(2\) .* ; "OUI"$/); await pas('ligne', 'main.bas:4');
     await p.click('#m-marche'); await etat('En marche'); await p.waitForTimeout(300); await point(6); await etat("Point d'arrêt, main.bas:6"); a.ok(+await v('Z%') > 4); await pas('ligne', 'main.bas:5'); await pas('marche', "Point d'arrêt, main.bas:6");
     await projet('PB', 'cartouche'); await point(6); await point(7); await p.click('#lancer'); await etat("Point d'arrêt, main.bas:7"); await pas('sort', 'main.bas:4'); if (process.env.CAPTURE) await p.screenshot({ path: process.env.CAPTURE.replace('.png', '-basic.png') });
+    /* fichier de la disquette : créé dans l'atelier, écrit par le programme, gardé par « Redémarrer », neuf après « Lancer » */
+    await p.click('[data-plus=dat]'); await p.fill('#d-nom', 'score'); await p.click('#dialogue [value=oui]'); await p.waitForFunction(() => E.fichier === 'dessins/score.dat');
+    await p.click('[data-onglet="src/main.bas"] [role=tab]'); await p.waitForFunction(() => E.fichier === 'src/main.bas');
+    await p.evaluate(() => { const v = Code.etat.vue; v.dispatch({ changes: { from: 0, to: v.state.doc.length, insert: 'DIM S%(2)\n#LIT E%,score,S%\nS%(0)=S%(0)+1\n#GARDE E%,score,S%\nX%=S%(0)\n100 GOTO 100\n' } }); }); await p.evaluate(() => Debogue.arrets('src/main.bas', [6]));
+    const vide = () => p.evaluate(() => { document.getElementById('m-etat').textContent = ''; });
+    await vide(); await p.click('#lancer'); await etat("Point d'arrêt, main.bas:6"); a.equal(await v('E%'), '1'); a.match(await p.textContent('#journal'), /que sur la disquette/);
+    await p.selectOption('#support', 'disquette');
+    for (const n of ['1', '2', '3']) { await vide(); await p.click(n === '1' ? '#lancer' : '#m-redemarre'); await etat("Point d'arrêt, main.bas:6"); a.equal(await v('E%'), '0'); a.equal(await v('X%'), n) }
+    await vide(); await p.click('#lancer'); await etat("Point d'arrêt, main.bas:6"); a.equal(await v('X%'), '1');
     await p.click('#m-coupe'); await etat('Machine éteinte'); a.equal(await p.locator('.cm-ici').count(), 0);
     }
     a.deepEqual(fautes, []);

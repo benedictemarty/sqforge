@@ -3,7 +3,6 @@
 package forge
 
 import (
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -30,11 +29,7 @@ func balle(e []string) (int, int) {
 
 func TestSupports(t *testing.T) {
 	t.Parallel()
-	origine := os.Getenv("PHOSQUALE")
-	if origine == "" {
-		origine = filepath.Join(filepath.Dir(Racine), "Phosquale")
-	}
-	origine = filepath.Join(origine, "roms/sqmon_2r1.bin")
+	origine := moniteurOrigine()
 	for _, langage := range Langages {
 		t.Run(langage, func(t *testing.T) {
 			t.Parallel()

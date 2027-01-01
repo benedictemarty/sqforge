@@ -18,6 +18,7 @@ type Programme struct {
 	Morceaux  []asm.Morceau
 	Lancement int
 	Reperes   *Reperes // pour le débogueur
+	dessins   *Dessins
 }
 
 const moniteur = 0xE600 // sa mémoire commence là
@@ -110,6 +111,11 @@ func (p *Programme) disquette(nom string) ([]byte, error) {
 		return nil, err
 	}
 	d, fichier := disque.Cree(nom, time.Now()), nom+".CMD"
+	if p.dessins != nil {
+		if err := p.dessins.range_(d); err != nil {
+			return nil, err
+		}
+	}
 	if err := d.Ajoute(fichier, p.flex()); err != nil {
 		return nil, Erreur(err.Error())
 	}

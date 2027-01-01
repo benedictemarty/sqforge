@@ -93,14 +93,17 @@ const Machine = (() => {
   }
   function repars(mode = LIBRE) { M._md_repars(mode); part(); }
   function part() { marche = true; if (son) son.resume().catch(() => {}); if (!boucle) { avant = performance.now(); retard = duree; boucle = requestAnimationFrame(tourne); } }
+  let redemarre = () => {};
+  function debute() { lacheTout(); essais = attente = images = 0; lachee.fill(-9); ouvreSon(); part(); }
   async function charge(nom, octets, { entree, basic }, pause, marques) {
     await prete(); coupe();
     const genre = { rom: 'c', wav: 't', imd: 'd' }[nom.split('.').pop()], f = '/programme.' + nom.split('.').pop();
     M.FS.writeFile(f, octets);
     M._md_oublie(7); M._md_basic(...(basic ? [basic.goline, basic.curl, basic.csp] : [0, 0, 0]));
-    if (!appel('md_charge', 'number', ['number', 'string', 'number', 'number'], [genre.charCodeAt(0), f, entree, pause ? 1 : 0])) throw new Error(`${nom} : illisible par la machine`);
-    marques(); lacheTout(); essais = attente = images = 0; lachee.fill(-9); bande = genre === 't';
-    ouvreSon(); part();
+    const recharge = () => appel('md_charge', 'number', ['number', 'string', 'number', 'number'], [genre.charCodeAt(0), f, entree, pause ? 1 : 0]);
+    if (!recharge()) throw new Error(`${nom} : illisible par la machine`);
+    redemarre = () => { if (genre === 'd') M._md_redemarre(entree, pause ? 1 : 0); else recharge(); debute(); };      /* la disquette reste comme elle est */
+    bande = genre === 't'; marques(); debute();
   }
   function coupe() { marche = false; if (boucle) cancelAnimationFrame(boucle); boucle = 0; lacheTout(); if (son) son.suspend().catch(() => {}); }
   const registres = () => Object.fromEntries(['pc', 'a', 'b', 'x', 'y', 'u', 's', 'dp', 'cc', 'touchee', 'actif', 'cycle', 'ligne'].map((n, i) => [n, M._md_registre(i)]));
@@ -110,5 +113,5 @@ const Machine = (() => {
     hote = h; ecran = cv; dessin = cv.getContext('2d', { alpha: false }); trame = dessin.createImageData(256, 256);
     cv.addEventListener('keydown', appuie); cv.addEventListener('keyup', relache); cv.addEventListener('blur', lacheTout);
   }
-  return { D, branche, charge, repars, coupe, registres, memoire, instruction, arrete: () => M._md_arrete(), oublie: q => M._md_oublie(q), marque: (a, q) => M._md_marque(a, q), marche: () => marche, images: () => images };
+  return { D, branche, charge, redemarre: () => redemarre(), repars, coupe, registres, memoire, instruction, arrete: () => M._md_arrete(), oublie: q => M._md_oublie(q), marque: (a, q) => M._md_marque(a, q), marche: () => marche, images: () => images };
 })();

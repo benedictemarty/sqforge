@@ -12,6 +12,7 @@ source + dessins --> Programme (morceaux de mémoire, lancement) --> cartouche .
 | `ressources.go` | embarque `biblio/`, `modeles/`, `web/` et `VERSION` dans l'exécutable |
 | `internal/forge/projet.go`, `toml.go` | `sqforge.toml`, modèles, archive |
 | `internal/forge/dessin.go`, `musique.go`, `importe.go` | dessins et sons vers l'assembleur ; import d'images |
+| `internal/forge/fichier.go` | fichiers de données de la disquette |
 | `internal/forge/chaine.go` | un chemin par langage, qui rend un `Programme` |
 | `internal/forge/basic.go` | raccourcis `#`, contrôle du texte |
 | `internal/forge/supports.go` | un `Programme` vers chaque support |
@@ -26,6 +27,8 @@ Aucun programme extérieur n'est lancé, sauf CMOC pour le C et Phosquale pour `
 **Cartouche.** Le moniteur charge 256 octets en `$C100` : c'est `cartouche.asm`, qui lit ensuite des morceaux (adresse, nombre, octets) jusqu'à un nombre nul.
 
 **Disquette.** `amorce.asm`, dans le premier secteur, charge le fichier `.CMD` avec un tampon en `$BE00`. D'où les zones que `Programme.evite` interdit. Le DOS n'est pas chargé.
+
+**Fichiers de données.** `fichier.go` les met en tête de la disquette, avant le `.CMD` : piste et secteur de départ sont connus avant la compilation, et vont dans le programme avec la taille. `biblio/asm/fichiers.inc` suit la chaîne des secteurs FLEX par les appels du moniteur ($12 unité, $14 lit, $15 écrit, $16 relit, $11 densité) et récrit sur place : ni le répertoire ni la place libre ne changent. Avant chaque accès, il compare le nom et le numéro du volume (secteur 3 de la piste 0) à ceux du programme ; ce numéro résume noms et tailles des fichiers. Chaque secteur doit aussi porter le numéro attendu.
 
 **C.** Bibliothèque et dessins sont assemblés en un bloc qui finit en `$BDFF`. Son adresse dépend de sa taille : premier assemblage pour la mesurer, second à sa place (`en_haut`). Les adresses passent au C par `adresses.h` et `dessins.h`, écrits à chaque fois.
 

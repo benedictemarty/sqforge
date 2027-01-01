@@ -36,6 +36,16 @@ EXPORTE bool md_debut(void)
     squale_open_rom(m);
     return true;
 }
+static void repart_de_zero(int depart, int arret_au_depart)
+{
+    memset(m->key, 0, sizeof m->key);
+    m->mods = 0;
+    squale_reset(m);
+    if (m->cpu.wr != surveille) { ecrit = m->cpu.wr; m->cpu.wr = surveille; }
+    m->frame_pos = 0;
+    mode = LIBRE; raison = RIEN; entree = depart; pause_entree = arret_au_depart;
+    actif = repart = milieu = saute = demande = retour = false;
+}
 /* genre : c cartouche, t cassette, d disquette ; depart : adresse où le programme commence */
 EXPORTE bool md_charge(int genre, const char *chemin, int depart, int arret_au_depart)
 {
@@ -43,16 +53,12 @@ EXPORTE bool md_charge(int genre, const char *chemin, int depart, int arret_au_d
     squale_remove_tape(m);
     disk_free(m->fdc.disk[0]);
     m->fdc.disk[0] = NULL;
-    memset(m->key, 0, sizeof m->key);
-    m->mods = 0;
     if (!(genre == 'c' ? squale_load_cart(m, chemin) : genre == 't' ? squale_load_tape(m, chemin) : squale_load_disk(m, 0, chemin))) return false;
-    squale_reset(m);
-    if (m->cpu.wr != surveille) { ecrit = m->cpu.wr; m->cpu.wr = surveille; }
-    m->frame_pos = 0;
-    mode = LIBRE; raison = RIEN; entree = depart; pause_entree = arret_au_depart;
-    actif = repart = milieu = saute = demande = retour = false;
+    repart_de_zero(depart, arret_au_depart);
     return true;
 }
+/* la disquette reste telle que le programme l'a laissée */
+EXPORTE void md_redemarre(int depart, int arret_au_depart) { repart_de_zero(depart, arret_au_depart); }
 EXPORTE void md_tape(const char *t) { squale_type(m, t); }
 
 /* ---------- lignes, points d'arrêt ---------- */

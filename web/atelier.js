@@ -66,7 +66,7 @@ async function fermeOnglet(f) {
   Onglets.retire(f); gardes.delete(f); Code.oublie(f);
 }
 function courante(f) { for (const b of document.querySelectorAll('#fichiers [data-f]')) b.setAttribute('aria-current', b.dataset.f === f); }
-const GENRES = [['Code', /^src\//, '', '{}'], ['Sprites', /\.spr$/, 'spr', '▚'], ['Images', /\.img$/, 'img', '▣'], ['Tuiles', /\.til$/, 'til', '▦'], ['Cartes', /\.map$/, 'map', '◫'], ['Musiques', /\.mus$/, 'mus', '♪'], ['Bruitages', /\.son$/, 'son', '≋'], ['Réglages', /./, null, '≡']];
+const GENRES = [['Code', /^src\//, '', '{}'], ['Sprites', /\.spr$/, 'spr', '▚'], ['Images', /\.img$/, 'img', '▣'], ['Tuiles', /\.til$/, 'til', '▦'], ['Cartes', /\.map$/, 'map', '◫'], ['Musiques', /\.mus$/, 'mus', '♪'], ['Bruitages', /\.son$/, 'son', '≋'], ['Données', /\.dat$/, 'dat', '▤'], ['Réglages', /./, null, '≡']];
 async function fichiers() {
   const nom = E.projet, l = await api('projets/' + nom), pris = new Set();
   if (nom !== E.projet) return l;
@@ -205,6 +205,7 @@ async function lance(pas = false) {                               /* pas : s'arr
   if (E.emulateur) { const a = document.createElement('a'); a.href = '/emu/index.html?media=' + encodeURIComponent(u); a.target = '_blank'; a.textContent = 'ouvrir dans Phosquale'; $('liens').append(a); }
   const projet = E.projet, [reperes, o] = await Promise.all([api(`projets/${projet}/reperes`), fetch(u, { cache: 'no-store' })]);
   if (!o.ok) throw new Error(`${u} : illisible`);
+  if (reperes.donnees && $('support').value !== 'disquette') journal(`${$('journal').textContent}\nLes fichiers de données ne sont que sur la disquette : choisir « Lancer par disquette » pour les lire.`);
   if (projet === E.projet) await Debogue.lance(u.split('/').pop(), new Uint8Array(await o.arrayBuffer()), reperes, pas);
 }
 
@@ -326,10 +327,10 @@ $('grille').addEventListener('contextmenu', e => e.preventDefault());
 
 async function ajouteFichier(ext) {                                 /* ext : genre connu, seul le nom est demandé */
   if (!E.projet) throw new Error('aucun projet');
-  let f = await demande('Ajouter un fichier', ext ? `Nom du fichier .${ext} :` : 'Nom (.asm .inc .c .h .bas, .spr sprites, .img image, .til tuiles, .map carte, .mus musique, .son bruitages) :');
+  let f = await demande('Ajouter un fichier', ext ? `Nom du fichier .${ext} :` : 'Nom (.asm .inc .c .h .bas, .spr sprites, .img image, .til tuiles, .map carte, .mus musique, .son bruitages, .dat données de la disquette) :');
   if (!f) return;
   if (ext && !f.endsWith('.' + ext)) f += '.' + ext;
-  if (!f.includes('/')) f = (/\.(spr|img|til|map|mus|son)$/.test(f) ? 'dessins/' : 'src/') + f;
+  if (!f.includes('/')) f = (/\.(spr|img|til|map|mus|son|dat)$/.test(f) ? 'dessins/' : 'src/') + f;
   if ([...document.querySelectorAll('#fichiers [data-f]')].some(b => b.dataset.f === f)) throw new Error(`${f} existe déjà`);
   const nom = f.split('/').pop().replace(/\.\w+$/, '').replace(/\W/g, '_');
   let debut = null;
@@ -340,6 +341,7 @@ async function ajouteFichier(ext) {                                 /* ext : gen
     const n = 256 / j.cote; debut = `carte ${nom} ${j.jeu} ${n} ${n}\n${(j.tuiles[0].signe.repeat(n) + '\n').repeat(n)}`;
   }
   if (f.endsWith('.mus')) debut = Son.ecritMusique({ nom, tempo: 6, reprise: 0, instruments: Son.INSTRUMENTS, pas: Array.from({ length: 64 }, () => [null, null, null]) });
+  if (f.endsWith('.dat')) debut = `; Ce fichier ira sur la disquette. Il garde cette taille : prévoir toute la place.\n; octets 1,2,$FF    mots 5000,-1    texte "ABC"    place 100\nfichier ${nom.replace(/_/g, '').slice(0, 8)}\nmots 0,0,0\n`;
   if (f.endsWith('.son')) debut = Son.ecritEffets([{ nom, b: Son.MODELES.saut(() => .5) }]);
   const t = debut || (f.endsWith('.spr') ? `fond 7\nsprite ${nom} 16 16\n${('.'.repeat(16) + '\n').repeat(16)}` : f.endsWith('.img') ? `image ${nom} 128 128\n${('.'.repeat(128) + '\n').repeat(128)}` : '');
   await enregistre(); await api(url(f), { method: 'PUT', body: t }); await fichiers(); await ouvre(f);

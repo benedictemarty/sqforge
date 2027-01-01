@@ -55,13 +55,13 @@ COEUR := $(shell sed -n 's/^CORE := //p' $(PHOSQUALE)/Makefile 2>/dev/null)
 COEURO := $(COEUR:%.c=build/phosquale/%.o)
 build/phosquale/%.o: $(PHOSQUALE)/%.c
 	@mkdir -p $(@D)
-	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -c -o $@ $<
+	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -I$(PHOSQUALE)/src/io/nano -c -o $@ $<
 build/pilote: tests/pilote.c $(COEURO)
-	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -o $@ $^ -lm -lpthread
+	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -I$(PHOSQUALE)/src/io/nano -o $@ $^ -lm -lpthread
 
 # machine de l'atelier : web/coeur.js et web/coeur.wasm sont dans le dépôt ; à refaire pour suivre Phosquale, depuis une version validée
 EMCC ?= $(or $(shell command -v emcc),$(HOME)/emsdk/upstream/emscripten/emcc)
 machine:
 	$(MAKE) -C $(PHOSQUALE) build/moniteur.c build/charset.c
-	$(EMCC) -O2 -std=c11 -D_GNU_SOURCE -I$(PHOSQUALE)/include -Wall -Wextra -o web/coeur.js outils/machine/machine.c $(addprefix $(PHOSQUALE)/,$(COEUR)) -lm -sMODULARIZE -sEXPORT_NAME=Coeur -sENVIRONMENT=web \
+	$(EMCC) -O2 -std=c11 -D_GNU_SOURCE -I$(PHOSQUALE)/include -I$(PHOSQUALE)/src/io/nano -Wall -Wextra -o web/coeur.js outils/machine/machine.c $(addprefix $(PHOSQUALE)/,$(COEUR)) -lm -sMODULARIZE -sEXPORT_NAME=Coeur -sENVIRONMENT=web \
 	  -sALLOW_MEMORY_GROWTH -sDYNAMIC_EXECUTION=0 -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=ccall,FS,HEAPU8,HEAP16,UTF8ToString

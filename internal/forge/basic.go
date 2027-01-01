@@ -40,6 +40,8 @@ var raccourcis = []raccourci{
 	{"POSE", "tuile,colonne,ligne", nil, 206, "change une case de la carte"},
 	{"SILENCE", "", nil, 207, "arrête musique et bruitage"},
 	{"CADENCE", "battements", nil, 208, "battements de musique par #TRAME"},
+	{"LIT", "variable,fichier,tableau", nil, 209, "lit un fichier de la disquette dans un tableau ; variable : 0, ou l'erreur"},
+	{"GARDE", "variable,fichier,tableau", nil, 210, "écrit un tableau dans un fichier de la disquette ; variable : 0, ou l'erreur"},
 	{"TRAME", "", nil, 200, "attend l'image suivante et fait avancer la musique"},
 	{"TOUCHES", "", nil, 201, "1 gauche, 2 droite, 4 tir, 8 haut, 16 bas, additionnés"},
 }
@@ -75,6 +77,7 @@ type ligneBasic struct {
 
 var (
 	reNumero    = re(`^(\d+)\s*`)
+	reTableau   = re(`^[A-Z][A-Z0-9_]*%?$`)
 	reRaccourci = re(`^#([A-Z]{3,})\b\s*`)
 )
 
@@ -159,6 +162,24 @@ func traduit(texte, nom string, d *Dessins) ([]ligneBasic, error) {
 				a = a[1:]
 			case x.nom == "GENRE" || x.nom == "TUILE":
 				rend, a = a[0], a[1:]
+			case x.nom == "LIT" || x.nom == "GARDE":
+				connus, t := nomsDe(d.fichiers), strings.TrimSuffix(a[2], "()")
+				f := slices.Index(connus, a[1])
+				if f < 0 {
+					return non("%s : fichier « %s » inconnu ; connus : %s", mot, a[1], enListe(connus, "aucun"))
+				}
+				if !reTableau.MatchString(t) {
+					return non("%s : « %s » n'est pas un tableau d'entiers (T%%) ou de réels (T)", mot, a[2])
+				}
+				k := slices.Index(d.tableaux, t)
+				if k < 0 {
+					k = len(d.tableaux)
+					d.tableaux = append(d.tableaux, t)
+				}
+				if k > 127 {
+					return non("%s : 128 tableaux au plus", mot)
+				}
+				rend, a = a[0], []string{strconv.Itoa(f), strconv.Itoa(k)}
 			case x.nom == "POSE": // nom d'une tuile, ou calcul
 				t := a[0]
 				if v, oui := d.tuile(t); oui {

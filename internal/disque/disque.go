@@ -69,6 +69,19 @@ func Cree(volume string, jour time.Time) *Disquette {
 	return d
 }
 
+// Numerote donne un numéro au volume.
+func (d *Disquette) Numerote(n int) { met(d.sir()[27:], n) }
+
+// Debut rend la piste et le secteur où commence un fichier, et s'il existe.
+func (d *Disquette) Debut(nom string) (piste, secteur int, existe bool) {
+	n := nomFlex(nom)
+	e := d.entree(n[:])
+	if e == nil {
+		return 0, 0, false
+	}
+	return int(e[13]), int(e[14]), true
+}
+
 // nomFlex met NOM.EXT, déjà vérifié par le projet, sous la forme du répertoire.
 func nomFlex(s string) (n [11]byte) {
 	nom, ext, _ := strings.Cut(strings.ToUpper(s), ".")

@@ -86,7 +86,7 @@ func faitAsm(p *Projet, tmp string) (*Programme, error) {
 			return nil, faute("programme trop long : il va jusqu'à $%04X, $%04X au plus", f-1, hautMax-1)
 		}
 	}
-	return avecReperes(reperesAsm(p, r), depart, m...)
+	return avecReperes(reperesAsm(p, r), d, depart, m...)
 }
 
 // enHaut assemble « texte », où @BASE@ est l'origine, pour qu'il finisse juste sous « haut » ; il doit finir par l'étiquette « fin ».
@@ -139,7 +139,7 @@ func faitC(p *Projet, tmp string) (*Programme, error) {
 	if err := metLettres(tmp); err != nil {
 		return nil, err
 	}
-	biblio, r, err := enHaut("        INCLUDE \"adresses.inc\"\n        ORG @BASE@\n"+d.source.String()+inclus("petit", "image", "decor", "musique", "sprites", "outils"), tmp, "biblio", hautMax)
+	biblio, r, err := enHaut("        INCLUDE \"adresses.inc\"\n        ORG @BASE@\n"+d.source.String()+inclus("petit", "image", "decor", "musique", "sprites")+d.acces()+inclus("outils"), tmp, "biblio", hautMax)
 	if err != nil {
 		return nil, err
 	}
@@ -182,7 +182,7 @@ func faitC(p *Projet, tmp string) (*Programme, error) {
 	if err != nil {
 		return nil, err
 	}
-	return avecReperes(rep, base, asm.Morceau{Adresse: base, Octets: o}, biblio)
+	return avecReperes(rep, d, base, asm.Morceau{Adresse: base, Octets: o}, biblio)
 }
 
 var reEqu = re(`(?m)^(\w+) EQU \$(\w+)`)
@@ -192,8 +192,8 @@ func faitBasic(p *Projet, tmp string) (*Programme, error) {
 	if err != nil {
 		return nil, err
 	}
-	if max(len(d.sprites), len(d.images), len(d.cartes), len(d.musiques), len(d.effets)) > 100 {
-		return nil, faute("BASIC : cent sprites, images, cartes, musiques et bruitages au plus, de chaque")
+	if max(len(d.sprites), len(d.images), len(d.cartes), len(d.musiques), len(d.effets), len(d.fichiers)) > 100 {
+		return nil, faute("BASIC : cent sprites, images, cartes, musiques, bruitages et fichiers au plus, de chaque")
 	}
 	nom := filepath.Base(p.Sources[0])
 	texte, err := lisTexte(p.Sources[0], "src/"+nom)
@@ -231,7 +231,7 @@ func faitBasic(p *Projet, tmp string) (*Programme, error) {
 	tables := []struct {
 		nombre, table, suffixe string
 		noms                   []string
-	}{{"NSPR", "T_SPR", "", d.sprites}, {"", "T_EFF", "_e", d.sprites}, {"NIMG", "T_IMG", "", d.images}, {"NCAR", "T_CAR", "", d.cartes}, {"NMUS", "T_MUS", "", d.musiques}, {"NBRU", "T_BRU", "", d.effets}}
+	}{{"NSPR", "T_SPR", "", d.sprites}, {"", "T_EFF", "_e", d.sprites}, {"NIMG", "T_IMG", "", d.images}, {"NCAR", "T_CAR", "", d.cartes}, {"NMUS", "T_MUS", "", d.musiques}, {"NBRU", "T_BRU", "", d.effets}, {"", "T_FIC", "", nomsDe(d.fichiers)}}
 	for _, t := range tables {
 		if t.nombre != "" {
 			fmt.Fprintf(&s, "%s    EQU %d\n", t.nombre, len(t.noms))
@@ -244,7 +244,24 @@ func faitBasic(p *Projet, tmp string) (*Programme, error) {
 			fmt.Fprintf(&s, "        FDB %s%s\n", n, t.suffixe)
 		}
 	}
-	s.WriteString(d.source.String() + inclus("image", "decor", "musique", "sprites", "outils"))
+	s.WriteString("T_TAB\n")
+	for i := range d.tableaux {
+		fmt.Fprintf(&s, "        FDB tab_%d\n", i)
+	}
+	for i, t := range d.tableaux {
+		genre, n := 5, t // réels
+		if e, oui := strings.CutSuffix(t, "%"); oui {
+			genre, n = 4, e
+		}
+		fmt.Fprintf(&s, "tab_%d\n        FCB %d,%d\n        FCC \"%s\"\n", i, genre, len(n), n)
+	}
+	s.WriteString(d.source.String() + inclus("image", "decor", "musique", "sprites"))
+	if d.fichiers == nil {
+		s.WriteString("pon_x   RTS\n")
+	} else {
+		s.WriteString(inclus("fichiers_pont") + d.acces())
+	}
+	s.WriteString(inclus("outils"))
 	haut, r, err := enHaut(s.String(), tmp, "pont", posx, biblioBasic)
 	if err != nil {
 		return nil, err
@@ -293,7 +310,7 @@ suivant LDA ,-X
 	if err != nil {
 		return nil, err
 	}
-	return avecReperes(reperesBasic(p, l, etat, sq), deplace, append(m.Morceaux(trou), asm.Morceau{Adresse: origine, Octets: b}, asm.Morceau{Adresse: prog, Octets: slices.Concat(traduit, monte)})...)
+	return avecReperes(reperesBasic(p, l, etat, sq), d, deplace, append(m.Morceaux(trou), asm.Morceau{Adresse: origine, Octets: b}, asm.Morceau{Adresse: prog, Octets: slices.Concat(traduit, monte)})...)
 }
 
 func compile(p *Projet, tmp string) (*Programme, error) {

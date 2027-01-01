@@ -42,7 +42,7 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
 
     /* la fiche : ressources, emplois, réglages, export puis import */
     await p.click('#ouvre-fiche'); await p.waitForSelector('#f-table tr'); a.equal(await p.locator('#f-table tr').count(), 6); a.match(await p.textContent('#f-bilan'), /^6 ressources$/);
-    a.deepEqual(await p.locator('#fichiers h2').evaluateAll(l => l.map(x => x.firstChild.textContent)), ['Code', 'Sprites', 'Images', 'Tuiles', 'Cartes', 'Musiques', 'Bruitages', 'Réglages']);
+    a.deepEqual(await p.locator('#fichiers h2').evaluateAll(l => l.map(x => x.firstChild.textContent)), ['Code', 'Sprites', 'Images', 'Tuiles', 'Cartes', 'Musiques', 'Bruitages', 'Données', 'Réglages']);
     if (process.env.CAPTURE) await p.screenshot({ path: process.env.CAPTURE.replace('.png', '-fiche.png') });
     await p.uncheck('#f-reglages [value=cassette]'); await p.click('#f-reglages .fort'); await p.waitForFunction(() => document.getElementById('journal').textContent.includes('Réglages')); a.match(fs.readFileSync(path.join(d, 'mine/sqforge.toml'), 'utf8'), /supports = \["cartouche", "disquette"\]/);
     const [z] = await Promise.all([p.waitForEvent('download'), p.click('#f-exporte')]); a.equal(z.suggestedFilename(), 'mine.zip');

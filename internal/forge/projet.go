@@ -27,7 +27,7 @@ var (
 	extension = map[string]string{"cartouche": ".rom", "cassette": ".wav", "disquette": ".imd"}
 
 	reNom    = re(`^[A-Za-z][A-Za-z0-9]{0,7}$`)
-	reSource = re(`^(sqforge\.toml|(src|dessins)/[A-Za-z0-9_-]{1,40}\.(asm|inc|c|h|bas|spr|img|til|map|mus|son|txt))$`) // fichiers d'un projet
+	reSource = re(`^(sqforge\.toml|(src|dessins)/[A-Za-z0-9_-]{1,40}\.(asm|inc|c|h|bas|spr|img|til|map|mus|son|dat|txt))$`) // fichiers d'un projet
 )
 
 // Projet : un dossier avec sqforge.toml, src/ et dessins/.

@@ -144,3 +144,21 @@ void son(octet registre, octet valeur) { asm {
         lda registre
         ldb valeur
         jsr A_son } }
+#ifdef A_lis_fichier
+octet lis_fichier(const octet *fichier, void *memoire, mot n) { octet r; asm {
+        pshs y
+        ldx fichier
+        ldy memoire
+        ldd n
+        jsr A_lis_fichier
+        puls y
+        sta r } return r; }
+octet garde_fichier(const octet *fichier, const void *memoire, mot n) { octet r; asm {
+        pshs y
+        ldx fichier
+        ldy memoire
+        ldd n
+        jsr A_garde_fichier
+        puls y
+        sta r } return r; }
+#endif

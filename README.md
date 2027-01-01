@@ -12,7 +12,7 @@ Forge logicielle pour le Squale d'Apollo 7 (6809, 1984) : écrire en **assembleu
 
 ![Le débogueur : arrêté dans une fonction C](docs/debogue.png)
 
-**Version 0.8.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
+**Version 0.9.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
@@ -50,6 +50,7 @@ ou en ligne de commande :
 | `exemples/cueille` | C | un petit jeu complet : collisions, points, temps |
 | `exemples/mine` | C | un décor en tuiles de deux écrans, murs, objets, musique et bruitages |
 | `exemples/etoiles` | BASIC | un vaisseau au clavier |
+| `exemples/record` | BASIC | un jeu de réflexes dont les records restent sur la disquette |
 
 ## Documents
 
@@ -59,5 +60,5 @@ ou en ligne de commande :
 
 ## Origine et licence
 
-EUPL 1.2, voir [LICENSE](LICENSE). L'assembleur, les convertisseurs et les supports de `internal/`, portés du C en Go, l'amorce et les bibliothèques `outils.inc`, `sprites.inc` et `petit.inc` viennent de Phosquale (d95b6d5) ; l'interpréteur de `biblio/basic` et son banc d'essai (`internal/sqlbasic`), de [SQLBasic](https://github.com/benedictemarty/SQLBasic) 0.9.0 (43ceb73) ; la machine de l'atelier (`web/coeur.js`, `web/coeur.wasm`) est le cœur de Phosquale (bc87cae), avec son moniteur libre ; tous du même auteur. L'éditeur de code est [CodeMirror 6](https://codemirror.net), sous licence MIT (`web/codemirror.LICENCE.txt`).
+EUPL 1.2, voir [LICENSE](LICENSE). L'assembleur, les convertisseurs et les supports de `internal/`, portés du C en Go, l'amorce et les bibliothèques `outils.inc`, `sprites.inc` et `petit.inc` viennent de Phosquale (d95b6d5) ; l'interpréteur de `biblio/basic` et son banc d'essai (`internal/sqlbasic`), de [SQLBasic](https://github.com/benedictemarty/SQLBasic) 0.9.0 (43ceb73) ; la machine de l'atelier (`web/coeur.js`, `web/coeur.wasm`) est le cœur de Phosquale (a7e5764), avec son moniteur libre ; tous du même auteur. L'éditeur de code est [CodeMirror 6](https://codemirror.net), sous licence MIT (`web/codemirror.LICENCE.txt`).
 [CMOC](http://sarrazip.com/dev/cmoc.html) (Pierre Sarrazin) et [lwtools](http://www.lwtools.ca/) (William Astle), sous GPL 3, ne sont pas inclus : `make cmoc` les télécharge.

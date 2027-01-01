@@ -276,6 +276,9 @@ type Dessins struct {
 	sprites, images, cartes, musiques, effets []string
 	tuiles                                    []definition // JEU_TUILE
 	noms                                      []string     // adresses utiles au C
+	fichiers                                  []donnee
+	tableaux                                  []string // BASIC : ceux que #LIT et #GARDE nomment
+	volume                                    int      // numéro qui distingue la disquette du programme
 }
 
 func (d *Dessins) tuile(nom string) (int, bool) {
@@ -412,7 +415,10 @@ func prepare(p *Projet) (*Dessins, error) {
 			d.effets = append(d.effets, e.nom)
 		}
 	}
-	adresses := slices.Concat(d.images, d.cartes, d.musiques, d.effets)
+	if err := d.litFichiers(p); err != nil {
+		return nil, err
+	}
+	adresses := slices.Concat(d.images, d.cartes, d.musiques, d.effets, nomsDe(d.fichiers))
 	d.noms = append(d.noms, adresses...)
 	tous := slices.Concat(d.sprites, adresses)
 	for _, j := range jeux {

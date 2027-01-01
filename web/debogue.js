@@ -62,7 +62,7 @@ const Debogue = (() => {
   function dit(t, arrete = false) { $('m-etat').textContent = t; $('m-etat').classList.toggle('arrete', arrete); }
   function boutons() {
     const a = S.etat === 'arret', m = S.etat === 'marche';
-    $('m-marche').disabled = !a && !m; $('m-marche').textContent = m ? 'Pause' : 'Continuer'; $('m-coupe').disabled = !a && !m;
+    $('m-marche').disabled = !a && !m; $('m-marche').textContent = m ? 'Pause' : 'Continuer'; $('m-coupe').disabled = $('m-redemarre').disabled = !a && !m;
     for (const b of ['m-ligne', 'm-entre', 'm-sort', 'm-instr']) $(b).disabled = !a;
     $('m-debogue').hidden = !a && !m;
   }
@@ -149,6 +149,10 @@ const Debogue = (() => {
     dit(enMarche()); boutons(); releve(); peint(); $('ecran').focus({ preventScroll: true });
     if (perdus.length) hote.journal(`Points d'arrêt sans code : ${perdus.join(', ')}`);
   }
+  function redemarre() {
+    if (S.etat === 'eteinte') return;
+    clearTimeout(S.attente); S.etat = 'marche'; S.ou = null; Code.marqueArrets(); Machine.redemarre(); dit(enMarche()); boutons(); $('ecran').focus({ preventScroll: true });
+  }
   /* valeur d'un nom du source, pour la bulle de l'éditeur */
   function valeur(nom) {
     if (S.etat !== 'arret') return '';
@@ -167,7 +171,7 @@ const Debogue = (() => {
     Machine.branche({ arret: h.surete(arret), image(n) { if (n % 25 === 0 && S.r) { releve(); peint(); } } }, $('ecran'));
     $('m-marche').onclick = () => S.etat === 'marche' ? pause() : repars(LIBRE);
     $('m-ligne').onclick = () => repars(LIGNE_ENTIERE); $('m-entre').onclick = () => repars(LIGNE); $('m-sort').onclick = () => repars(SORTIE); $('m-instr').onclick = () => { $('m-6809').open = true; repars(INSTRUCTION); };
-    $('m-coupe').onclick = eteint;
+    $('m-coupe').onclick = eteint; $('m-redemarre').onclick = redemarre;
     for (const d of ['m-6809', 'm-memoire']) $(d).ontoggle = () => { if (S.mem) peint(); };
     const voit = d => { S.vidage = S.vidage + d & 65535; $('m-adr').value = hexa(S.vidage); vidage(); };
     $('m-ou').onsubmit = e => { e.preventDefault(); h.surete(async () => { S.vidage = adresse($('m-adr').value); vidage(); })(); };

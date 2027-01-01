@@ -205,7 +205,7 @@ func (s *Atelier) projet(nom string) (string, error) {
 // chemin d'un fichier du projet d, s'il est permis.
 func chemin(d, nom string) (string, error) {
 	if !reSource.MatchString(nom) {
-		return "", faute("« %s » : src/ ou dessins/, lettres, chiffres, _ et -, en .asm .inc .c .h .bas .spr .img .til .map .mus .son .txt", nom)
+		return "", faute("« %s » : src/ ou dessins/, lettres, chiffres, _ et -, en .asm .inc .c .h .bas .spr .img .til .map .mus .son .dat .txt", nom)
 	}
 	f := filepath.Join(d, filepath.FromSlash(nom))
 	if !dedans(d, f) {

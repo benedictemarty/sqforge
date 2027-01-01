@@ -1,0 +1,3 @@
+nom = "RECORD"
+langage = "basic"
+supports = ["disquette"]

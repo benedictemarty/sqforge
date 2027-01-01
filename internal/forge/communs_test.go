@@ -94,6 +94,15 @@ func construitT(t *testing.T, p *Projet) map[string]string {
 	return r
 }
 
+// moniteurOrigine rend le chemin du moniteur d'Apollo 7, qui peut manquer.
+func moniteurOrigine() string {
+	d := os.Getenv("PHOSQUALE")
+	if d == "" {
+		d = filepath.Join(filepath.Dir(Racine), "Phosquale")
+	}
+	return filepath.Join(d, "roms/sqmon_2r1.bin")
+}
+
 // joue lance un programme dans l'émulateur ; rend les octets demandés par m:ADR et a:N.
 func joue(t *testing.T, moniteur, support, fichier string, ordres ...string) []int {
 	t.Helper()

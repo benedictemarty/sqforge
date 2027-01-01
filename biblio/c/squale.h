@@ -48,6 +48,11 @@ void note(mot periode, octet volume);                         /* période : 1093
 void son(octet registre, octet valeur);                       /* AY-3-8910 */
 void silence(void);                                           /* arrête aussi musique et bruitage */
 
+/* Fichiers de la disquette : dessins/x.dat. Rendent 0, ou 1 disquette du programme absente, 2 illisible, 3 protégée, 4 n plus grand que le fichier. */
+octet lis_fichier(const octet *fichier, void *memoire, mot n);        /* lit n octets ; un secteur de 252 octets à la fois, musique arrêtée */
+octet garde_fichier(const octet *fichier, const void *memoire, mot n); /* écrit n octets au début du fichier, et vérifie */
+#define TAILLE_FICHIER(f) (((const mot *)(f))[1])
+
 #ifndef SANS_DESSINS
 #include "dessins.h"
 #endif
