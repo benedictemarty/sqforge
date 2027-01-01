@@ -18,8 +18,20 @@ const (
 	cycMax  = 4000000000
 )
 
-// Tape lance l'image de l'interpréteur, tape « frappe » et rend ce que l'écran montre jusqu'à la fin de la frappe.
-func Tape(image []byte, frappe string) (string, error) {
+// Etat de la machine quand l'interpréteur a tout lu et attend la suite.
+type Etat struct {
+	Ecran string // tout ce qui s'est affiché
+	m     [0x10000]byte
+}
+
+// Mot rend les deux octets à l'adresse a.
+func (e *Etat) Mot(a int) int { return int(e.m[a])<<8 | int(e.m[a+1]) }
+
+// Extrait rend la mémoire de a à b, b non compris.
+func (e *Etat) Extrait(a, b int) []byte { return e.m[a:b] }
+
+// Tape lance l'image de l'interpréteur et tape « frappe ».
+func Tape(image []byte, frappe string) (*Etat, error) {
 	c := &cpu{pc: debut, s: 0xED00, cc: ccI | ccF}
 	for i := range c.m {
 		c.m[i] = 0xA5
@@ -53,7 +65,7 @@ func Tape(image []byte, frappe string) (string, error) {
 			pret := suite > 8
 			if pret {
 				if k == len(frappe) {
-					return ecran.String(), nil
+					return &Etat{ecran.String(), c.m}, nil
 				}
 				suite = 0
 			}
@@ -72,10 +84,10 @@ func Tape(image []byte, frappe string) (string, error) {
 			retour()
 			continue
 		case sortie:
-			return ecran.String(), nil
+			return nil, fmt.Errorf("SQLBasic : sorti avant la fin du texte")
 		}
 		if c.pc >= c.protegeJusqua || c.pc < debut {
-			return "", fmt.Errorf("SQLBasic : perdu en $%04X", c.pc)
+			return nil, fmt.Errorf("SQLBasic : perdu en $%04X", c.pc)
 		}
 		if c.m[c.pc] == 0x3F { // SWI n : appels graphiques du moniteur, sans effet ici
 			c.pc += 2
@@ -83,8 +95,8 @@ func Tape(image []byte, frappe string) (string, error) {
 		}
 		pc := c.pc
 		if c.pas(); c.illegal || c.ecritureFautive {
-			return "", fmt.Errorf("SQLBasic : arrêt en $%04X", pc)
+			return nil, fmt.Errorf("SQLBasic : arrêt en $%04X", pc)
 		}
 	}
-	return "", fmt.Errorf("SQLBasic : trop long, arrêté en $%04X", c.pc)
+	return nil, fmt.Errorf("SQLBasic : trop long, arrêté en $%04X", c.pc)
 }

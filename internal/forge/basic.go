@@ -262,14 +262,15 @@ func controle(l []ligneBasic) []ligneBasic {
 	return r
 }
 
-// verifie contrôle le texte, puis tape chaque ligne dans SQLBasic, sur un 6809 simulé : il dit lui-même les fautes qu'il voit à la saisie.
-func verifie(l []ligneBasic, nom string) error {
+// traduitParSQLBasic contrôle le texte, puis le tape dans cette image de SQLBasic, sur un 6809 simulé : il dit lui-même les fautes qu'il voit à la saisie.
+// L'état rendu contient le programme traduit.
+func traduitParSQLBasic(image []byte, l []ligneBasic, nom string) (*sqlbasic.Etat, error) {
 	var fautes []string
 	for _, f := range controle(l) {
 		fautes = append(fautes, fmt.Sprintf("src/%s:%d : %s", nom, f.n, f.t))
 	}
 	if fautes != nil {
-		return Erreur(strings.Join(fautes, "\n"))
+		return nil, Erreur(strings.Join(fautes, "\n"))
 	}
 	var frappe strings.Builder
 	parTexte := map[string]int{}
@@ -277,22 +278,25 @@ func verifie(l []ligneBasic, nom string) error {
 		frappe.WriteString(x.t + "\n")
 		parTexte[x.t] = x.n
 	}
-	ecran, err := sqlbasic.Tape(embarque(biblioBasic+"/sqlbasic.bin"), frappe.String())
+	etat, err := sqlbasic.Tape(image, frappe.String())
 	if err != nil {
-		return Erreur(err.Error())
+		return nil, Erreur(err.Error())
 	}
 	// chaque ligne tapée revient en écho, suivie de l'erreur s'il y en a une
 	courante := 0
-	for _, s := range lignes(ecran) {
+	for _, s := range lignes(etat.Ecran) {
 		s = strings.TrimSpace(s)
 		if n, oui := parTexte[s]; oui {
 			courante = n
 		} else if m := reErreur.FindStringSubmatch(s); m != nil {
+			if m[1] == "82" { // mémoire pleine : toutes les lignes suivantes échoueraient aussi
+				return nil, faute("src/%s:%d : programme trop long, la mémoire est pleine à partir d'ici", nom, courante)
+			}
 			fautes = append(fautes, fmt.Sprintf("src/%s:%d : erreur %s de SQLBasic", nom, courante, m[1]))
 		}
 	}
 	if fautes != nil {
-		return Erreur(strings.Join(fautes, "\n"))
+		return nil, Erreur(strings.Join(fautes, "\n"))
 	}
-	return nil
+	return etat, nil
 }

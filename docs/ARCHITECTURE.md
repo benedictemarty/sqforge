@@ -33,12 +33,12 @@ Aucun programme extérieur n'est lancé, sauf CMOC pour le C et Phosquale pour `
 
 **Éditeur de code.** CodeMirror 6 est embarqué (`web/codemirror.js`, fait par `make editeur` depuis `outils/editeur`) : l'atelier ne demande rien au réseau. `aide.go` lit noms et explications dans `squale.h`, `biblio/asm` et `dessins/` : rien n'est recopié, sauf les explications des instructions du 6809. `essaie` compile une copie du projet dans un dossier temporaire pour signaler les fautes pendant la frappe. Dans `web/atelier.js`, chaque ouverture porte un numéro (`tour`) : si une autre commence pendant l'attente du serveur, elle s'arrête.
 
-**BASIC.** L'image de SQLBasic est modifiée en trois endroits, trouvés par sa table de symboles :
-- `hinit` : le haut de la mémoire descend sous le bloc du texte et des dessins ;
-- `hkey` : va à `crochet`, qui rend les caractères du texte puis `RUN` ;
-- `hputc` : `RTS`, rien ne s'affiche pendant ce temps.
+**BASIC.** Pendant la construction, le 6809 simulé tape le source dans SQLBasic. La forge relève ensuite le programme traduit, la table des symboles et leurs trois pointeurs : ce que `CSAVE` mettrait sur une cassette. L'image de SQLBasic est modifiée en trois endroits, trouvés par sa table de symboles :
+- `hinit` : le haut de la mémoire descend sous le bloc des dessins ; la frappe simulée se fait déjà avec cette valeur, car les symboles sont rangés dessous et le programme contient leurs adresses ;
+- `hkey` : va à `crochet`, qui tape `RUN` ;
+- `hputc` : `RTS`, rien ne s'affiche avant `RUN`.
 
-Au dernier caractère, `crochet` remet les octets d'origine et donne à `USR` l'adresse de `pont`. Le bloc arrive en `$4000`, loin des zones de chargement ; `deplace.asm` le monte ensuite sous `$E600`.
+Au dernier caractère, `crochet` pose les pointeurs comme `CLOAD`, rend le premier octet du programme, que le démarrage a effacé, remet les octets d'origine et donne à `USR` l'adresse de `pont`. Le programme est chargé à sa place définitive, suivi des symboles et des dessins ; `deplace.asm` monte ceux-ci sous `$E5F0`.
 Pour changer de version de SQLBasic : remplacer `biblio/basic/sqlbasic.bin` et `sqlbasic.sym` ensemble, puis `make tests`.
 
 **Atelier.** Il n'écoute que 127.0.0.1 et vérifie `Host` et `Origin` : une page d'un autre site ne peut ni lire ni écrire. Les noms de fichiers sont limités à `src/` et `dessins/`, liens symboliques vers l'extérieur refusés.

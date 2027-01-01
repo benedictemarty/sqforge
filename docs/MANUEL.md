@@ -227,11 +227,11 @@ Les numéros de ligne sont facultatifs (`LABEL` sert de repère), et une ligne q
 | `#MUSIQUE`, `#BRUITAGE`, `#CADENCE`, `#SILENCE` | voir « Musique et bruitages » |
 | `T=#TOUCHES` | 1 gauche, 2 droite, 4 tir, 8 haut, 16 bas, additionnés |
 
-Ils deviennent des `POKE` et des `USR` : la variable `ZZ` leur est réservée, et le vecteur de `USR` n'est plus libre. Le texte réellement tapé est dans `build/tmp/programme.bas`.
+Ils deviennent des `POKE` et des `USR` : la variable `ZZ` leur est réservée, et le vecteur de `USR` n'est plus libre. Le texte donné à SQLBasic est dans `build/tmp/programme.bas`.
 `RND(0)` tire un nombre nouveau ; `RND(1)` répète le dernier.
 
 La construction signale les instructions inconnues, les parenthèses, les renvois à une ligne absente et ce que l'interpréteur refuse à la saisie. Le reste (types, arguments) ne se voit qu'en marche : `ERREUR n LIGNE n`.
-Au démarrage, la machine relit le texte avant de lancer. Ce texte reste en mémoire, en plus du programme.
+Le programme est embarqué déjà traduit : il démarre dès qu'il est chargé, quelle que soit sa longueur, et son texte n'occupe pas la mémoire.
 
 ## Mémoire
 
@@ -240,6 +240,6 @@ Au démarrage, la machine relit le texte avant de lancer. Ce texte reste en mém
 | `$0000-$0FFF` | libre | SQLBasic, dès `$0100` |
 | `$1000-$BDFF` | programme ; en C, bibliothèque et dessins à la fin | programme, variables |
 | `$BE00-$C1FF` | libre en marche ; sert au chargement | variables |
-| `$C200-$DEFF` | libre, pile sous `$DF00` | variables, puis texte et dessins |
+| `$C200-$DEFF` | libre, pile sous `$DF00` | variables, puis dessins |
 | `$E000-$E1FF` | `polygon`, `polygone` | |
 | `$E600-$FFFF` | moniteur et circuits | moniteur et circuits |

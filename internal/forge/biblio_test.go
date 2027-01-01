@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -125,4 +126,55 @@ func TestExemples(t *testing.T) {
 		vrai(t, "les étoiles", 140*190-compte(ciel, "7") > 25)
 		vrai(t, "l'aile du vaisseau", strings.Contains(e[229], strings.Repeat("0", 16)))
 	})
+}
+
+// Le programme embarqué déjà traduit se comporte comme s'il était tapé : étiquettes, sous-programmes, renvois, données, chaînes, tableaux, réels, erreurs.
+func TestBasicDejaTraduit(t *testing.T) {
+	t.Parallel()
+	const source = `10 R=58800:DIM T(5),A$(3)
+20 FOR I=0 TO 5:READ T(I):NEXT I
+30 GOSUB 200:POKE R,S
+40 CALL DOUBLE(21)
+50 ON 2 GOTO 60,70
+60 POKE R+2,99:GOTO 80
+70 POKE R+2,7
+80 A$(1)="SQUALE":A$(2)=MID$(A$(1),2,3)+"X":POKE R+3,LEN(A$(2)):POKE R+4,ASC(A$(2))
+90 Z=1.5*3:POKE R+5,INT(Z*10)
+100 ON ERROR GOTO 300
+110 X=1/0
+120 RESTORE:READ Q:POKE R+7,Q
+130 GOTO FIN
+200 S=0:FOR I=0 TO 5:S=S+T(I):NEXT I:RETURN
+300 POKE R+6,ERR:RESUME 120
+400 DATA 1,2,3,4,5,60
+500 SUB DOUBLE(N):POKE R+1,N*2:RETURN
+600 LABEL FIN
+610 POKE R+8,77
+620 GOTO 620
+`
+	p := avecSource(t, "basic", source)
+	ordres := []string{"400"}
+	for k := range 9 {
+		ordres = append(ordres, "m:"+strconv.FormatInt(int64(58800+k), 16))
+	}
+	r := cartoucheT(t, p, ordres...)
+	vrai(t, fmt.Sprint(r), slices.Equal(r, []int{75, 42, 7, 4, 'Q', 45, r[6], 1, 77}) && r[6] != 0)
+}
+
+// Un long programme démarre aussitôt : rien n'est traduit sur la machine.
+func TestBasicDemarrage(t *testing.T) {
+	t.Parallel()
+	long := func(n int) string {
+		s := "10 POKE 58800,77\n20 GOTO 20\n"
+		for k := range n {
+			s += fmt.Sprintf("%d IF X%d>%d THEN PRINT \"SCORE \";X%d:GOSUB %d\n", 100+k, k%40, k, k%40, 100+(k*7)%n)
+		}
+		return s
+	}
+	r := cartoucheT(t, avecSource(t, "basic", long(400)), "75", "m:E5B0")
+	vrai(t, fmt.Sprint("parti en une seconde et demie : ", r), r[0] == 77)
+	for n, motif := range map[int]string{1000: `^programme et dessins trop gros : \d+ octets, \d+ au plus$`, 1200: `^src/main\.bas:\d+ : programme trop long, .*$`} {
+		_, err := Construit(avecSource(t, "basic", long(n)), func(string) {})
+		refuse(t, err, motif)
+	}
 }

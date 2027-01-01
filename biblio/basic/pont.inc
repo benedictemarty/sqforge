@@ -1,7 +1,6 @@
 ; SPDX-License-Identifier: EUPL-1.2
-; Programme BASIC embarqué : « crochet » tape le texte à la place du clavier, sans rien montrer, puis s'efface ; « pont » est la routine de USR.
-; Le source complet, avec le texte et les dessins, est écrit par internal/forge/chaine.go.
-USRV    EQU $BC                 ; vecteur de USR dans SQLBasic
+; Programme BASIC embarqué, déjà traduit : « crochet » le rend à SQLBasic, puis tape RUN ; « pont » est la routine de USR.
+; Le source complet, avec les dessins, est écrit par internal/forge/chaine.go.
 POSX    EQU $E5F0               ; paramètres des dessins
 POSY    EQU $E5F1
 POSL    EQU $E5F2               ; largeur, ou tuile
@@ -14,10 +13,17 @@ crochet PSHS X
         STX lu
         CMPA #13
         BNE cro_f
-        LDX lu
-        CMPX #textef
-        BNE cro_f
-        LDA avant_k             ; dernière ligne, RUN : rend à SQLBasic son clavier et son écran
+        LDX etat                ; fin de RUN : pose le programme, comme le fait CLOAD
+        STX PRGE
+        LDX etat+2
+        STX SYML
+        LDX etat+4
+        STX SYMH
+        LDA etat+6              ; le démarrage a mis cet octet à zéro
+        STA PROG
+        LDA #1
+        STA DIRTY
+        LDA avant_k             ; rend à SQLBasic son clavier et son écran
         STA HKEY
         LDX avant_k+1
         STX HKEY+1
@@ -32,7 +38,10 @@ crochet PSHS X
 cro_f   LDX lu
         LDA -1,X
         PULS X,PC               ; LDA a mis Z à 0
-lu      FDB texte
+lu      FDB cro_r
+cro_r   FCC "RUN",13
+etat    FDB 0,0,0               ; fin du programme, bas et début des symboles,
+        FCB 0                   ; premier octet du programme : remplis par chaine.go
 
 ; USR(n) : 0 à 99, sprite n en POSX, POSY ; 100 à 199, son effacement ; 200, attend l'image suivante ; 201, touches ;
 ; 202, genre de la tuile sous un point ; 203, son numéro ; 204, retrace le décor ; 205, déplace la vue ; 206, pose une tuile ;

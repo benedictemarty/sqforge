@@ -53,7 +53,7 @@ func TestSupports(t *testing.T) {
 						f := filepath.Join(t.TempDir(), "e")
 						ordres := map[string][]string{"cartouche": {"400"}, "cassette": {"50", "k:e", "6000"}, "disquette": {"500"}}[s]
 						if s == "cassette" && langage == "basic" {
-							ordres = []string{"50", "k:e", "18000"}
+							ordres = []string{"50", "k:e", "9000"}
 						}
 						joue(t, moniteur, s, sorties[s], append(ordres, "s:"+f+"0", "+d", "60", "-d", "20", "s:"+f+"1", "+h", "60", "-h", "20", "s:"+f+"2")...)
 						x0, y0 := balle(litPPM(t, f+"0"))

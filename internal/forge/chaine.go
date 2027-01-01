@@ -22,8 +22,7 @@ import (
 const (
 	hautMax    = 0xBE00 // le programme finit en dessous : au-dessus, l'amorce de disquette
 	base       = 0x1000
-	passage    = 0x4000 // BASIC : arrivée du texte,
-	deplace    = 0x3C00 // et programme qui le monte en haut
+	deplace    = 0x3C00 // BASIC : programme qui monte les dessins en haut, dans les tampons de SQLBasic
 	trou       = 256    // un RMB plus petit est mis à zéro
 	provisoire = 0x2000 // origine du premier assemblage de « enHaut »
 )
@@ -201,9 +200,6 @@ func faitBasic(p *Projet, tmp string) (*Programme, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := verifie(l, nom); err != nil {
-		return nil, err
-	}
 	tape := ""
 	for _, x := range l {
 		tape += x.t + "\n"
@@ -224,7 +220,10 @@ func faitBasic(p *Projet, tmp string) (*Programme, error) {
 	k, e, h := b[sq["hkey"]-origine:], b[sq["hputc"]-origine:], b[sq["hinit"]-origine:]
 
 	var s strings.Builder
-	fmt.Fprintf(&s, "        INCLUDE \"adresses.inc\"\nHKEY    EQU $%04X\nHPUTC   EQU $%04X\n", sq["hkey"], sq["hputc"])
+	s.WriteString("        INCLUDE \"adresses.inc\"\n")
+	for _, n := range []string{"hkey", "hputc", "usrv", "prog", "prge", "syml", "symh", "dirty"} {
+		fmt.Fprintf(&s, "%-7s EQU $%04X\n", strings.ToUpper(n), sq[n])
+	}
 	tables := []struct {
 		nombre, table, suffixe string
 		noms                   []string
@@ -241,23 +240,37 @@ func faitBasic(p *Projet, tmp string) (*Programme, error) {
 			fmt.Fprintf(&s, "        FDB %s%s\n", n, t.suffixe)
 		}
 	}
-	s.WriteString(d.source.String() + "texte\n" + fcb([]byte(strings.ReplaceAll(tape, "\n", "\r")+"RUN\r")) + "textef\n" + inclus("image", "decor", "musique", "sprites", "outils"))
+	s.WriteString(d.source.String() + inclus("image", "decor", "musique", "sprites", "outils"))
 	haut, r, err := enHaut(s.String(), tmp, "pont", posx, biblioBasic)
 	if err != nil {
 		return nil, err
 	}
-	n := len(haut.Octets)
-	if passage+n > hautMax {
-		return nil, faute("programme et dessins trop gros : %d octets, %d au plus", n, hautMax-passage)
-	}
 	crochet, _ := r.Valeur("crochet")
-	k[0] = 0x7E // JMP crochet
-	binary.BigEndian.PutUint16(k[1:], uint16(crochet))
-	e[0] = 0x39 // RTS : rien ne s'affiche pendant la frappe
 	if h[0] != 0x8E {
 		return nil, fmt.Errorf("SQLBasic : « hinit » inattendu")
 	}
 	binary.BigEndian.PutUint16(h[1:], uint16(haut.Adresse)) // haut de la mémoire de SQLBasic
+	etat, err := traduitParSQLBasic(b, l, nom)
+	if err != nil {
+		return nil, err
+	}
+	k[0] = 0x7E // JMP crochet
+	binary.BigEndian.PutUint16(k[1:], uint16(crochet))
+	e[0] = 0x39 // RTS : rien ne s'affiche avant RUN
+
+	// le programme traduit est déjà à sa place ; la table des symboles, sous les dessins, monte avec eux
+	prog, prge, syml, symh := sq["prog"], etat.Mot(sq["prge"]), etat.Mot(sq["syml"]), etat.Mot(sq["symh"])
+	traduit := etat.Extrait(prog, prge)
+	v, _ := r.Valeur("etat")
+	o := haut.Octets[v-haut.Adresse:]
+	for i, x := range []int{prge, syml, symh} {
+		binary.BigEndian.PutUint16(o[2*i:], uint16(x))
+	}
+	o[6] = traduit[0]
+	monte := slices.Concat(etat.Extrait(syml, haut.Adresse), haut.Octets)
+	if n := len(traduit) + len(monte); prog+n > hautMax {
+		return nil, faute("programme et dessins trop gros : %d octets, %d au plus", n, hautMax-prog)
+	}
 	f := filepath.Join(tmp, "deplace.asm")
 	if err := ecris(f, fmt.Sprintf(`        ORG $%04X
         ORCC #$50
@@ -269,14 +282,14 @@ suivant LDA ,-X
         CMPX #$%04X
         BNE suivant
         JMP $0100
-`, deplace, passage+n, haut.Adresse+n, passage)); err != nil {
+`, deplace, prge+len(monte), syml+len(monte), prge)); err != nil {
 		return nil, err
 	}
 	m, err := assemble(f, tmp, "deplace")
 	if err != nil {
 		return nil, err
 	}
-	return nouveauProgramme(deplace, append(m.Morceaux(trou), asm.Morceau{Adresse: origine, Octets: b}, asm.Morceau{Adresse: passage, Octets: haut.Octets})...)
+	return nouveauProgramme(deplace, append(m.Morceaux(trou), asm.Morceau{Adresse: origine, Octets: b}, asm.Morceau{Adresse: prog, Octets: slices.Concat(traduit, monte)})...)
 }
 
 func compile(p *Projet, tmp string) (*Programme, error) {

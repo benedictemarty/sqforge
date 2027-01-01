@@ -42,11 +42,16 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 |---|---|
 | 2.9 La forge tient en un exécutable, pour Linux, Windows et macOS, et fait les mêmes fichiers qu'avant | comparaison avec la 0.4.0, [décision 0002](adr/0002-go.md) ; `make tests` ; Windows essayé sous Wine, macOS non essayé |
 
+## Itération 6, version 0.6.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.3 Mon programme BASIC est embarqué déjà traduit : il démarre aussitôt et son texte ne prend plus de mémoire | `biblio_test.go` (programme traduit, démarrage), `chaine_test.go` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |
 |---|---|
-| 2.3 BASIC embarqué déjà traduit | démarrage plus rapide, mémoire du texte rendue |
 | 2.4 Fichiers de données sur la disquette | scores, niveaux |
 | 2.5 Débogueur de Phosquale depuis l'atelier | points d'arrêt par étiquette |
 | 2.6 Essai sur un vrai Squale ou sur FPGA | rien n'y a été essayé |

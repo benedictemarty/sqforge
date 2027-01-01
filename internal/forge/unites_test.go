@@ -174,8 +174,11 @@ func TestBasicRefuse(t *testing.T) {
 }
 
 func TestBasicVerifie(t *testing.T) {
-	verifieErr(t, verifie([]ligneBasic{{1, "10 PRINT 1:A=USR(3)"}, {2, "20 GOTO 10"}}, "main.bas"))
-	refuse(t, verifie([]ligneBasic{{1, "10 PRINT 1"}, {7, `20 PRINT "A`}}, "main.bas"), `main.bas:7 : erreur \d+`)
+	image := embarque(biblioBasic + "/sqlbasic.bin")
+	_, err := traduitParSQLBasic(image, []ligneBasic{{1, "10 PRINT 1:A=USR(3)"}, {2, "20 GOTO 10"}}, "main.bas")
+	verifieErr(t, err)
+	_, err = traduitParSQLBasic(image, []ligneBasic{{1, "10 PRINT 1"}, {7, `20 PRINT "A`}}, "main.bas")
+	refuse(t, err, `main.bas:7 : erreur \d+`)
 }
 
 func TestBasicControle(t *testing.T) {

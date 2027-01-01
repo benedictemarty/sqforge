@@ -10,7 +10,7 @@ Forge logicielle pour le Squale d'Apollo 7 (6809, 1984) : écrire en **assembleu
 
 ![L'éditeur de code](docs/code.png)
 
-**Version 0.5.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
+**Version 0.6.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
