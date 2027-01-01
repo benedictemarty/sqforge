@@ -1,7 +1,6 @@
 build/
 /projets/
-__pycache__/
-.pytest_cache/
+/sqforge
 phosquale.cfg
 CHANGELOG.md
 ROADMAP.md

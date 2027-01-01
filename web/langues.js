@@ -60,7 +60,7 @@ const Langues = (() => {
   }
 
   /* ---------- BASIC : renumérote de dix en dix, renvois compris ---------- */
-  function numeros(lignes) {                                      /* numéro de chaque ligne, comme forge/basic.py : sans numéro, le précédent plus dix */
+  function numeros(lignes) {                                      /* numéro de chaque ligne, comme internal/forge/basic.go : sans numéro, le précédent plus dix */
     let n = 0;
     return lignes.map((x, k) => {
       const t = x.trim();

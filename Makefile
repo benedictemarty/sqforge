@@ -1,29 +1,23 @@
 # SPDX-License-Identifier: EUPL-1.2
-# make : outils | make editeur : refait web/codemirror.js (npm) | make cmoc : compilateur C | make tests | make atelier | make exemples | make clean
+# make : sqforge, un seul exécutable | make cmoc : compilateur C | make tests | make atelier | make exemples | make clean
+# make executables : Linux, Windows et macOS, dans build/executables | make editeur : refait web/codemirror.js (npm)
 CC ?= cc
-CFLAGS ?= -O2
-PYTHON ?= python3
-O := build/outils
-OUTILS := $(addprefix $(O)/,asmram cassette disque sprites banc)
+GO := CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
+CIBLES := linux-amd64 linux-arm64 windows-amd64 darwin-amd64 darwin-arm64
 LWVER := 4.26
 LWSUM := 1eed7a8ab9e82403badf351c1ac7de9d26aaae126f7acac9ecde906fd6636bff
 CMVER := 0.1.103
 CMSUM := d55f1eb6807eaeb6e163ed441fec60eca0bd60148e472e7b5b9fe4332cb040ab
 C := $(CURDIR)/build/cmoc
 
-.PHONY: all editeur cmoc tests atelier exemples clean
+.PHONY: all executables $(CIBLES) editeur cmoc tests atelier exemples clean
 .DELETE_ON_ERROR:
-all: $(OUTILS)
-$(O):
-	mkdir -p $@
-$(O)/asmram: outils/asmram.c outils/asm6809.c | $(O)
-	$(CC) $(CFLAGS) -std=c11 -D_DEFAULT_SOURCE -w -o $@ $<
-$(O)/cassette: outils/cassette.c outils/tape.c outils/tape.h | $(O)
-	$(CC) $(CFLAGS) -std=c11 -D_DEFAULT_SOURCE -w -o $@ outils/cassette.c outils/tape.c -lm
-$(O)/banc: outils/banc.c outils/m6809.c outils/m6809.h | $(O)
-	$(CC) $(CFLAGS) -std=c11 -D_DEFAULT_SOURCE -w -o $@ outils/banc.c outils/m6809.c
-$(O)/disque $(O)/sprites: $(O)/%: outils/%.c | $(O)
-	$(CC) $(CFLAGS) -std=c11 -D_DEFAULT_SOURCE -w -o $@ $< -lm
+all:
+	$(GO) -o sqforge ./cmd/sqforge
+executables: $(CIBLES)
+$(CIBLES):
+	@mkdir -p build/executables
+	GOOS=$(word 1,$(subst -, ,$@)) GOARCH=$(word 2,$(subst -, ,$@)) $(GO) -o build/executables/sqforge-$@$(if $(findstring windows,$@),.exe) ./cmd/sqforge
 
 # compilateur C : lwtools puis CMOC (GPL-3.0), téléchargés, vérifiés et compilés dans build/ ; il faut curl, g++, flex et bison
 cmoc: $(C)/bin/cmoc
@@ -51,7 +45,8 @@ atelier: all
 exemples: all
 	for e in exemples/*/; do ./sqforge construire $$e || exit 1; done
 clean:
-	rm -rf $(O) exemples/*/build
+	rm -f sqforge build/executables/sqforge-*
+	rm -rf exemples/*/build
 
 # essais : le cœur de Phosquale, compilé ici ; rien n'est écrit chez lui
 PHOSQUALE ?= ../Phosquale

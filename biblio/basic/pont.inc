@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Programme BASIC embarqué : « crochet » tape le texte à la place du clavier, sans rien montrer, puis s'efface ; « pont » est la routine de USR.
-; Le source complet, avec le texte et les dessins, est écrit par forge/chaine.py.
+; Le source complet, avec le texte et les dessins, est écrit par internal/forge/chaine.go.
 USRV    EQU $BC                 ; vecteur de USR dans SQLBasic
 POSX    EQU $E5F0               ; paramètres des dessins
 POSY    EQU $E5F1

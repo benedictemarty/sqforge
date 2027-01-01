@@ -19,6 +19,8 @@ supports = ["cartouche", "cassette", "disquette"]
 sources = ["src/main.c", "src/niveaux.c"]     # facultatif ; plusieurs en C seulement
 ```
 
+`sqforge aide` montre toutes les commandes.
+
 | Support | Fichier | Sur la machine |
 |---|---|---|
 | cartouche | `.rom`, 64 Ko au plus | démarre seule |
@@ -27,7 +29,7 @@ sources = ["src/main.c", "src/niveaux.c"]     # facultatif ; plusieurs en C seul
 
 ## Atelier
 
-`./sqforge atelier [-d DOSSIER] [-p PORT]`. Il n'est ouvert qu'à cet ordinateur. Les projets sont dans `projets/`, que git ignore.
+`./sqforge atelier [-d DOSSIER] [-p PORT]`. Il n'est ouvert qu'à cet ordinateur. Les projets sont dans `projets/`, à côté de l'exécutable, ou dans DOSSIER.
 
 **Ctrl+S** enregistre, **Ctrl+B** construit, **Ctrl+Entrée** lance. Construire enregistre d'abord. À la première erreur, l'atelier montre la ligne.
 
@@ -60,7 +62,7 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 
 - **Sprites** : crayon, ligne, cadre, rectangle, disque, pot, pipette ; bouton droit : gomme. À l'enregistrement, la durée de chaque tracé s'affiche, en cycles ; une image en compte environ 17 500.
 - **Tuiles et cartes** : *Ajouter un fichier* `decors.til`, puis `niveau.map`. Dans une carte, choisir une tuile et peindre avec les mêmes outils ; le bouton droit remet la première tuile du jeu. Les traits jaunes marquent les limites d'un écran.
-- **Importer une image** : PNG, JPEG… ramenés à 256 points et aux 15 couleurs du Squale. Le noir devient transparent. En ligne de commande : `./sqforge importer photo.png dessins/titre.img -l 128` (demande Pillow).
+- **Importer une image** : PNG, JPEG… ramenés à 256 points et aux 15 couleurs du Squale. Le noir devient transparent. En ligne de commande : `./sqforge importer photo.png dessins/titre.img -l 128`, pour un PNG, un JPEG ou un GIF.
 - **Cassette** : dans l'émulateur, taper `E`.
 - Un fichier retiré va dans `build/corbeille`.
 

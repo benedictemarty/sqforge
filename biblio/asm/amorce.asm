@@ -1,7 +1,7 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Auteur : bmarty
 ; Secteur d'amorçage : piste 0, secteur 1, chargé en $C100 par le moniteur. Il tient en un secteur ; le secteur 2 reste libre.
-; Les octets 5 et 6 donnent le premier secteur du fichier du système ; disque.c les remplit.
+; Les octets 5 et 6 donnent le premier secteur du fichier du système ; internal/disque les remplit.
         INCLUDE "equ.inc"
 TAMPON  EQU $BE00       ; secteur en cours, dans la mémoire des programmes
 

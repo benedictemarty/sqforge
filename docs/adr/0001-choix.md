@@ -1,6 +1,6 @@
 # 0001 : choix de départ
 
-Date : 2027-01-01. État : accepté.
+Date : 2027-01-01. État : accepté ; outils et serveur remplacés par la [décision 0002](0002-go.md).
 
 - **Reprendre les outils de Phosquale et de SQLBasic**, copiés ici, plutôt que d'en écrire d'autres : ils servent déjà à des programmes publiés. La copie rend la forge autonome ; un correctif fait là-bas est à reporter.
 - **CMOC pour le C** : maintenu, pensé pour le 6809. Il est sous GPL 3, donc téléchargé à la demande et non inclus.

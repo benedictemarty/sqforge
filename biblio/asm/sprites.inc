@@ -1,6 +1,6 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Sprites, formes pleines et copie de zones. À inclure juste avant « outils.inc », après l'appel de « prepare ».
-; Partout : A = x, B = y du haut, sauf indication ; A, B, X et U sont gardés. Les listes de traits viennent de outils/sprites.c, voir docs/MANUEL.md.
+; Partout : A = x, B = y du haut, sauf indication ; A, B, X et U sont gardés. Les listes de traits viennent de internal/sprites, voir docs/MANUEL.md.
 
 ; bords des polygones, une case par ligne d'écran : 512 octets hors du programme
 POLYG   EQU $E000

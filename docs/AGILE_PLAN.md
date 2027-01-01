@@ -6,35 +6,41 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 
 | Histoire | Vérifiée par |
 |---|---|
-| 1.1 Je crée un projet en assembleur, en C ou en BASIC | `test_unites`, `test_atelier.js` |
-| 1.2 J'en fais une cartouche, une cassette et une disquette qui démarrent | `test_chaine` : 3 langages x 3 supports x 2 moniteurs |
-| 1.3 J'emploie sprites, images, formes, texte et son depuis les trois langages | `test_biblio` ; en BASIC, formes et son sont ceux du langage |
+| 1.1 Je crée un projet en assembleur, en C ou en BASIC | `unites_test.go`, `test_atelier.js` |
+| 1.2 J'en fais une cartouche, une cassette et une disquette qui démarrent | `chaine_test.go` : 3 langages x 3 supports x 2 moniteurs |
+| 1.3 J'emploie sprites, images, formes, texte et son depuis les trois langages | `biblio_test.go` ; en BASIC, formes et son sont ceux du langage |
 | 1.4 Je dessine sprites et images, j'importe une image | `test_dessin.js`, `test_atelier.js` |
-| 1.5 Une erreur me mène à sa ligne | `test_chaine`, `test_atelier.js` |
+| 1.5 Une erreur me mène à sa ligne | `chaine_test.go`, `test_atelier.js` |
 | 1.6 Je lance mon programme sans quitter l'atelier | `test_atelier.js` |
 
 ## Itération 2, version 0.2.0 : terminée
 
 | Histoire | Vérifiée par |
 |---|---|
-| 2.1a Je montre une carte de tuiles, plus grande que l'écran, et je la modifie en marche | `test_decor` : cartes au hasard comparées à un modèle, trois langages |
+| 2.1a Je montre une carte de tuiles, plus grande que l'écran, et je la modifie en marche | `decor_test.go` : cartes au hasard comparées à un modèle, trois langages |
 | 2.1b Je dessine tuiles et cartes dans l'atelier | `test_dessin.js`, `test_atelier.js` |
-| 2.1c J'ai un exemple complet à imiter | `exemples/mine`, `test_decor` |
+| 2.1c J'ai un exemple complet à imiter | `exemples/mine`, `decor_test.go` |
 
 ## Itération 3, version 0.3.0 : terminée
 
 | Histoire | Vérifiée par |
 |---|---|
-| 2.2a Mon jeu a une musique à trois voies et des bruitages, dans les trois langages | `test_musique` |
-| 2.2b Je compose au piano ou à la grille, et j'entends ce que jouera le Squale | `test_son.js`, `test_atelier.js`, `test_musique` |
+| 2.2a Mon jeu a une musique à trois voies et des bruitages, dans les trois langages | `musique_test.go` |
+| 2.2b Je compose au piano ou à la grille, et j'entends ce que jouera le Squale | `test_son.js`, `test_atelier.js`, `musique_test.go` |
 | 2.2c J'importe un MIDI, j'exporte un WAV | `test_son.js`, `test_atelier.js` |
 
 ## Itération 4, version 0.4.0 : terminée
 
 | Histoire | Vérifiée par |
 |---|---|
-| 2.7 J'écris mon code avec couleurs, propositions, explications et fautes pendant la frappe | `test_code.js`, `test_langues.js`, `test_projet` |
-| 2.8 Mon projet réunit toutes ses ressources, et s'échange en un fichier | `test_projet`, `test_code.js` |
+| 2.7 J'écris mon code avec couleurs, propositions, explications et fautes pendant la frappe | `test_code.js`, `test_langues.js`, `projet_test.go` |
+| 2.8 Mon projet réunit toutes ses ressources, et s'échange en un fichier | `projet_test.go`, `test_code.js` |
+
+## Itération 5, version 0.5.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.9 La forge tient en un exécutable, pour Linux, Windows et macOS, et fait les mêmes fichiers qu'avant | comparaison avec la 0.4.0, [décision 0002](adr/0002-go.md) ; `make tests` ; Windows essayé sous Wine, macOS non essayé |
 
 ## À venir, à ordonner avec l'utilisateur
 
