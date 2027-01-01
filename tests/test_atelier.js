@@ -18,6 +18,9 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     const lit = f => fs.readFileSync(path.join(d, 'DEMO', f), 'utf8');
     await p.click('#nouveau'); await p.fill('#d-nom', 'DEMO'); await p.selectOption('#d-langage', 'basic'); await p.press('#d-nom', 'Enter');
     await p.waitForSelector('[data-f="src/main.bas"][aria-current=true]');
+    /* la machine est repliée tant qu'aucun programme ne tourne ; le bouton la montre et la cache */
+    const pliee = () => p.evaluate(() => document.querySelector('main').classList.contains('sans-machine'));
+    a.ok(await pliee()); await p.click('#bascule-machine'); a.ok(!(await pliee())); await p.click('#bascule-machine'); a.ok(await pliee());
     /* une faute : la ligne est montrée */
     const bon = await p.evaluate(() => Code.texte());
     await p.evaluate(() => Code.ecris('10 PRINT 1\n20 PRINT )(\n')); await p.click('#construire'); await journal('main.bas:2');
@@ -51,9 +54,9 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     a.match(lit('dessins/sol.til'), /\ntuile A eau 7\n(4{16}\n){16}$/);
     a.equal(lit('dessins/ile.map'), 'carte ile sol 16 16\n#' + '.'.repeat(15) + '\n.A.A' + '.'.repeat(12) + '\n.AAA' + '.'.repeat(12) + '\n' + ('.'.repeat(16) + '\n').repeat(13));
     fs.writeFileSync(path.join(d, 'DEMO/src/main.bas'), lit('src/main.bas').replace('30 X=', '25 #CARTE ile,0,255\n30 X='));
-    /* une carte large défile dans son cadre, sans passer sous l'émulateur */
+    /* une carte large défile dans son cadre, sans déborder de sa colonne */
     await p.fill('#largeur', '60'); await p.click('#tailler');
-    a.ok(await p.evaluate(() => { const t = document.getElementById('toile'), r = x => x.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r(t).right <= r(document.getElementById('machine')).left; }));
+    a.ok(await p.evaluate(() => { const t = document.getElementById('toile'), r = x => x.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r(t).right <= r(document.getElementById('centre')).right + 1; }));
     await p.click('#defait'); await p.click('#enregistrer'); await p.waitForFunction(() => !document.getElementById('enregistrer').textContent.includes('•'));
     /* musique : poser, étirer, déplacer, effacer au piano ; grille ; sélection ; instruments ; lecture */
     await ajoute('air.mus');
@@ -72,7 +75,7 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     await p.click('[data-vue=grille]'); await p.keyboard.press('Home'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('KeyZ'); await p.keyboard.press('KeyW'); await p.keyboard.press('Digit1');
     await tient('0/1 C-4P', '1/1 D-5P', '2/1 ====', '5/0 A#3P', '9/0 ====', '10/0 A#3P', '14/0 ====');
     await p.selectOption('#s-modele', 'Accord mineur'); await p.keyboard.press('Escape');
-    const vol = await p.locator('#s-volume').boundingBox(); await tire([vol.x + 2, vol.y + vol.height - 1], [vol.x + 60, vol.y + 2]);
+    const vol = await p.locator('#s-volume').boundingBox(); await tire([vol.x + 2, vol.y + vol.height - 1], [vol.x + vol.width - 2, vol.y + 2]);
     const neuf = await p.evaluate(() => Studio.etat.air.instruments.at(-1)); a.equal(neuf.signe, 'M'); a.deepEqual(neuf.arpege, [0, 3, 7]); a.equal(neuf.volumes[0], 0); a.ok(neuf.volumes.includes(15));
     await p.click('#s-joue'); await p.waitForFunction(() => Studio.etat.place > 3); await p.click('#s-joue'); await p.waitForFunction(() => Studio.etat.place < 0 && !Studio.etat.joue);
     /* un vrai fichier MIDI : do-mi-sol ensemble, puis un do grave, 120 à la noire */
@@ -93,9 +96,11 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     /* construire et lancer */
     await p.click('#lancer'); await journal('disquette :');
     await p.waitForFunction(() => Machine.marche() && Machine.images() > 450);
+    a.ok(!(await pliee()));                                          /* lancer a montré la machine */
     if (process.env.CAPTURE) { await p.click('[data-f="dessins/sprites.spr"]'); await p.waitForTimeout(300); await p.screenshot({ path: process.env.CAPTURE }); }
     const bleus = await p.evaluate(() => { const o = document.getElementById('ecran').getContext('2d').getImageData(0, 0, 256, 256).data; let n = 0; for (let i = 0; i < o.length; i += 4) if (o[i] < 60 && o[i + 1] > 200 && o[i + 2] > 200) n++; return n; });
     a.ok(bleus > 1000, `carte absente de l'écran : ${bleus} points`);
+    await p.click('#m-coupe'); a.ok(await pliee());                 /* éteindre la replie */
     a.deepEqual(fautes, []);
     console.log('atelier : OK');
   } finally { if (nav) await nav.close(); s.kill(); fs.rmSync(d, { recursive: true, force: true }); }

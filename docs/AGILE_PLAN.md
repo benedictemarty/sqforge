@@ -73,6 +73,12 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 |---|---|
 | 2.11 J'affiche une ressource à côté de l'éditeur, en lecture seule, pour voir la carte ou les sprites en écrivant le code | `test_apercu.js` |
 
+## Itération 11, version 0.11.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.13 Le panneau de la machine s'escamote quand elle est éteinte, pour laisser la place à l'éditeur ; je le montre ou le cache, et je règle sa largeur | `test_atelier.js` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |

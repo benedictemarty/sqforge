@@ -15,7 +15,9 @@ button:disabled { opacity: .45; cursor: default; }
 .fort, [aria-pressed=true] { background: var(--accent); color: #14181f; border-color: var(--accent); }
 input[type=number] { width: 64px; } input[type=range] { padding: 0; vertical-align: middle; }
 input[type=file] { position: absolute; opacity: 0; width: 1px; height: 1px; }
-main { display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(300px, 34vw); min-height: 0; }
+main { display: grid; grid-template-columns: 190px minmax(0, 1fr) 6px var(--largeur-machine, 34vw); min-height: 0; }
+main.sans-machine { grid-template-columns: 190px minmax(0, 1fr) 0 0; } main.sans-machine > #machine, main.sans-machine > #coupe3 { display: none; }
+#coupe3 { background: var(--trait); cursor: col-resize; } #coupe3:hover, #coupe3:focus-visible { background: var(--accent); }
 nav { padding: 8px; border-right: 1px solid var(--trait); overflow: auto; display: flex; flex-direction: column; gap: 8px; }
 nav h2 { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 2px; font-size: 12px; font-weight: normal; color: var(--pale); } nav h2 button { padding: 0 7px; }
 nav ul { list-style: none; margin: 0; padding: 0; }
@@ -68,4 +70,4 @@ dialog { background: var(--bloc); color: inherit; border: 1px solid var(--trait)
 .courbes { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; } .courbes.hautes { grid-template-columns: 1fr; flex: 1 1 0; grid-auto-rows: minmax(90px, 1fr); }
 .courbes figure { margin: 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; } .courbes figcaption { color: var(--pale); font-size: 12px; }
 .courbes canvas { width: 100%; height: 76px; background: #0b0e13; border: 1px solid var(--trait); cursor: crosshair; touch-action: none; } .courbes.hautes canvas { flex: 1 1 0; height: 0; min-height: 70px; }
-@media (max-width: 1000px) { body { height: auto; } main { grid-template-columns: 1fr; } #centre { min-height: 60vh; } #m-cadre { min-height: 320px; } nav { border: 0; } }
+@media (max-width: 1000px) { body { height: auto; } main, main.sans-machine { grid-template-columns: 1fr; } #coupe3 { display: none; } #centre { min-height: 60vh; } #m-cadre { min-height: 320px; } nav { border: 0; } }

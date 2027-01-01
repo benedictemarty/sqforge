@@ -51,13 +51,15 @@ clean:
 
 # essais : le cœur de Phosquale, compilé ici ; rien n'est écrit chez lui
 PHOSQUALE ?= ../Phosquale
+# tous les en-têtes de Phosquale : une retouche d'un en-tête reconstruit les objets (sinon squale_t se décale et le pilote segfault)
+PHEADERS := $(shell find $(PHOSQUALE)/include $(PHOSQUALE)/src -name '*.h' 2>/dev/null)
 COEUR := $(shell sed -n 's/^CORE := //p' $(PHOSQUALE)/Makefile 2>/dev/null)
 COEURO := $(COEUR:%.c=build/phosquale/%.o)
-build/phosquale/%.o: $(PHOSQUALE)/%.c
+build/phosquale/%.o: $(PHOSQUALE)/%.c $(PHEADERS)
 	@mkdir -p $(@D)
 	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -I$(PHOSQUALE)/src/io/nano -c -o $@ $<
-build/pilote: tests/pilote.c $(COEURO)
-	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -I$(PHOSQUALE)/src/io/nano -o $@ $^ -lm -lpthread
+build/pilote: tests/pilote.c $(COEURO) $(PHEADERS)
+	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -I$(PHOSQUALE)/src/io/nano -o $@ tests/pilote.c $(COEURO) -lm -lpthread
 
 # machine de l'atelier : web/coeur.js et web/coeur.wasm sont dans le dépôt ; à refaire pour suivre Phosquale, depuis une version validée
 EMCC ?= $(or $(shell command -v emcc),$(HOME)/emsdk/upstream/emscripten/emcc)

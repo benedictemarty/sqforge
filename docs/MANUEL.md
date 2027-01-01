@@ -78,6 +78,8 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 
 **Lancer** démarre le programme dans la machine de l'atelier, à droite. Un clic sur l'écran lui donne le clavier. Manette : celle du PC, ou le pavé numérique (8, 2, 4, 6 ; 0 pour tirer). **Déboguer** démarre de même, mais s'arrête à la première ligne.
 
+Le panneau de la machine **s'escamote** tant qu'elle est éteinte, pour laisser toute la largeur à l'éditeur ; **Lancer** ou **Déboguer** le ramènent, **Éteindre** le replie. Le bouton **Machine** de l'en-tête le montre ou le cache à la main, et on tire son bord gauche pour régler sa largeur.
+
 | Geste ou touches | Effet |
 |---|---|
 | clic dans la marge de l'éditeur ; F9 | poser ou ôter un point d'arrêt, même en marche ; retenus avec le projet |

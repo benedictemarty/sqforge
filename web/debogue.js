@@ -65,6 +65,7 @@ const Debogue = (() => {
     $('m-marche').disabled = !a && !m; $('m-marche').textContent = m ? 'Pause' : 'Continuer'; $('m-coupe').disabled = $('m-redemarre').disabled = !a && !m;
     for (const b of ['m-ligne', 'm-entre', 'm-sort', 'm-instr']) $(b).disabled = !a;
     $('m-debogue').hidden = !a && !m;
+    hote?.machine?.(a || m);                                       /* le panneau se replie quand la machine est éteinte */
   }
   function releve() { S.avant = S.mem; S.mem = Machine.memoire(); S.regAvant = S.reg || {}; S.reg = Machine.registres(); }
   const change = (a, n) => { if (S.avant) for (let i = 0; i < n; i++) if (S.avant[a + i & 65535] !== S.mem[a + i & 65535]) return true; return false; };

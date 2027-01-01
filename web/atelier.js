@@ -14,6 +14,11 @@ const url = f => `projets/${E.projet}/fichiers/${f}`;
 const surete = f => async (...a) => { try { await f(...a); } catch (e) { journal(e.message, true); } };
 function marque(v) { E.neuf = v; $('enregistrer').textContent = v ? 'Enregistrer •' : 'Enregistrer'; Onglets.neuf(v); }
 
+/* le panneau machine se replie quand la machine est éteinte, et sa largeur se règle au séparateur */
+const princ = document.querySelector('main');
+function plieMachine(montre) { princ.classList.toggle('sans-machine', !montre); $('bascule-machine').setAttribute('aria-pressed', montre); }
+function largeurMachine(px) { const v = Math.max(260, Math.min(px, Math.round(innerWidth * 0.6))); princ.style.setProperty('--largeur-machine', v + 'px'); localStorage.setItem('largeur-machine', v); }
+
 function demande(titre, texte, langage = false) {
   const d = $('dialogue');
   $('d-titre').textContent = titre; $('d-texte').textContent = texte; $('d-nom').value = ''; $('d-choix').hidden = !langage;
@@ -443,10 +448,17 @@ function branche() {
     if (b) { e.preventDefault(); $(b).click(); }
   });
   addEventListener('beforeunload', e => { if (E.neuf) e.preventDefault(); });
+  const lm = localStorage.getItem('largeur-machine'); if (lm) princ.style.setProperty('--largeur-machine', lm + 'px');
+  $('bascule-machine').onclick = () => plieMachine(princ.classList.contains('sans-machine'));
+  let bordM = 0;
+  $('coupe3').addEventListener('pointerdown', e => { bordM = $('machine').getBoundingClientRect().right; try { $('coupe3').setPointerCapture(e.pointerId); } catch { /* pointeur simulé */ } e.preventDefault(); });
+  addEventListener('pointermove', e => { if (bordM) largeurMachine(bordM - e.clientX); });
+  addEventListener('pointerup', () => { bordM = 0; });
+  $('coupe3').addEventListener('keydown', e => { const d = { ArrowLeft: 24, ArrowRight: -24 }[e.key]; if (d) { e.preventDefault(); largeurMachine($('machine').getBoundingClientRect().width + d); } });
 }
 Code.branche({ marque: () => { marque(true); Debogue.change(); }, debogable: f => /^src\/.*\.(asm|inc|c|h|bas)$/.test(f), arrets: Debogue.arrets, lisArrets: Debogue.lisArrets, ici: Debogue.ici, valeur: Debogue.valeur, journal, surete, ouvre, verifie: (fichier, texte) => api(`projets/${E.projet}/verifier`, { method: 'POST', body: JSON.stringify({ fichier, texte }) }),
   textes: async () => Object.fromEntries(await Promise.all(E.liste.filter(f => /^src\//.test(f)).map(async f => [f, await api(url(f))]))) });
-Debogue.branche({ journal, surete, ouvre: async f => { if (f !== E.fichier) await ouvre(f); } });
+Debogue.branche({ journal, surete, machine: plieMachine, ouvre: async f => { if (f !== E.fichier) await ouvre(f); } });
 Studio.branche({ marque: () => marque(true), journal, surete });
 Onglets.branche({ va: surete(vaOnglet), ferme: surete(fermeOnglet), cote: f => Apercu.montre(f), icone: f => f === Onglets.FICHE ? '☰' : GENRES.find(x => x[1].test(f))[3] });
 Apercu.branche({ couleurs: () => E.couleurs, lisContenu: f => api(url(f)), jeux, icone: f => GENRES.find(x => x[1].test(f))[3] });

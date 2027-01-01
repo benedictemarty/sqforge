@@ -19,6 +19,7 @@
   <label>Lancer par <select id="support"><option>cartouche</option><option>cassette</option><option>disquette</option></select></label>
   <button id="lancer" class="fort" title="Ctrl+Entrée">Lancer</button>
   <button id="deboguer" title="Ctrl+Maj+Entrée : s'arrête à la première ligne">Déboguer</button>
+  <button id="bascule-machine" title="Afficher ou masquer l'écran de la machine" aria-pressed="true">Machine</button>
 </header>
 <main>
   <nav aria-label="Fichiers">
@@ -133,6 +134,7 @@
       <div id="a-vue"></div>
     </aside>
   </section>
+  <div id="coupe3" role="separator" aria-orientation="vertical" aria-label="Largeur de la machine" tabindex="0"></div>
   <aside id="machine">
     <div class="barre" id="m-barre" role="toolbar" aria-label="Machine">
       <button id="m-marche" title="F8">Continuer</button><button id="m-ligne" title="F10 : exécute la ligne, sous-programmes compris">Ligne</button><button id="m-entre" title="F11 : ligne suivante, en entrant dans les sous-programmes">Entrer</button><button id="m-sort" title="Maj+F11 : jusqu'au retour du sous-programme">Sortir</button><button id="m-instr" title="Une instruction du 6809">Instruction</button><button id="m-redemarre" title="Repart du début, sans reconstruire ; la disquette garde ce que le programme y a écrit">Redémarrer</button><button id="m-coupe" title="Éteindre la machine">Éteindre</button>
