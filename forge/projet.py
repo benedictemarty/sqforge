@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: EUPL-1.2
 """Un projet : un dossier avec sqforge.toml, src/ et dessins/."""
+import io
+import json
 import re
 import shutil
+import tempfile
 import tomllib
+import zipfile
+import zlib
 from pathlib import Path
 
 from .commun import RACINE, Erreur
@@ -66,3 +71,60 @@ def nouveau(dossier, langage):
     f = d / 'sqforge.toml'
     f.write_text(f.read_text(encoding='utf-8').replace('@NOM@', d.name.upper()), encoding='utf-8')
     return Projet(d)
+
+
+def regle(projet, reglages):
+    """Change nom, supports ou sources dans sqforge.toml ; le reste du fichier, commentaires compris, est gardé."""
+    f = projet.dossier / 'sqforge.toml'
+    avant = t = f.read_text(encoding='utf-8')
+    for cle, v in reglages.items():
+        if cle not in ('nom', 'supports', 'sources') or not (isinstance(v, str) or isinstance(v, list) and all(isinstance(x, str) for x in v)):
+            raise Erreur(f'réglage « {cle} » incorrect')
+        ligne = f'{cle} = ' + json.dumps(v, ensure_ascii=False)
+        motif = rf'^{cle}[ \t]*=[ \t]*(?:"[^"\n]*"|\[[^\]]*\])'
+        t = re.sub(motif, lambda _: ligne, t, count=1, flags=re.M) if re.search(motif, t, re.M) else ligne + '\n' + t
+    f.write_text(t, encoding='utf-8')
+    try:
+        return Projet(projet.dossier)
+    except Erreur:
+        f.write_text(avant, encoding='utf-8')
+        raise
+
+
+def archive(projet, permis):
+    """Le projet entier, sans build/, en un fichier zip."""
+    b = io.BytesIO()
+    with zipfile.ZipFile(b, 'w', zipfile.ZIP_DEFLATED) as z:
+        for p in sorted(projet.dossier.rglob('*')):
+            n = p.relative_to(projet.dossier).as_posix()
+            if p.is_file() and permis.fullmatch(n):
+                z.write(p, f'{projet.dossier.name}/{n}')
+    return b.getvalue()
+
+
+def desarchive(octets, racine, permis, maxi=8 << 20):
+    """Crée un projet depuis un zip fait par « archive » ; rend son nom. Un projet existant n'est jamais touché."""
+    try:
+        with zipfile.ZipFile(io.BytesIO(octets)) as z:
+            l = [i for i in z.infolist() if not i.is_dir()]
+            if sum(i.file_size for i in l) > maxi or len(l) > 1000:
+                raise Erreur('archive trop grosse')
+            base = {i.filename.split('/')[0] for i in l}
+            noms = {i.filename.partition('/')[2]: z.read(i) for i in l}
+    except (zipfile.BadZipFile, NotImplementedError, RuntimeError, EOFError, zlib.error):
+        raise Erreur('ce n\'est pas une archive zip lisible') from None
+    if len(base) != 1 or 'sqforge.toml' not in noms or not re.fullmatch(r'[A-Za-z][A-Za-z0-9]{0,7}', nom := base.pop()):
+        raise Erreur('ce n\'est pas un projet SqForge : un dossier avec sqforge.toml est attendu')
+    if f := next((n for n in noms if not permis.fullmatch(n)), None):
+        raise Erreur(f'fichier inattendu dans l\'archive : {f}')
+    libre, k = nom, 2
+    while (racine / libre).exists():
+        libre, k = nom[:8 - len(str(k))] + str(k), k + 1
+    with tempfile.TemporaryDirectory(dir=racine, prefix='.import-') as t:
+        d = Path(t) / libre
+        for n, o in noms.items():
+            (d / n).parent.mkdir(parents=True, exist_ok=True)
+            (d / n).write_bytes(o)
+        Projet(d)                                             # refusé s'il est incorrect
+        d.rename(racine / libre)
+    return libre

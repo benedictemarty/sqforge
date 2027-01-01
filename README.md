@@ -8,7 +8,9 @@ Forge logicielle pour le Squale d'Apollo 7 (6809, 1984) : écrire en **assembleu
 
 ![L'éditeur de musique](docs/musique.png)
 
-**Version 0.3.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
+![L'éditeur de code](docs/code.png)
+
+**Version 0.4.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
@@ -52,5 +54,5 @@ ou en ligne de commande :
 
 ## Origine et licence
 
-EUPL 1.2, voir [LICENSE](LICENSE). Les outils de `outils/`, l'amorce et les bibliothèques `outils.inc`, `sprites.inc` et `petit.inc` viennent de Phosquale (d95b6d5) ; l'interpréteur de `biblio/basic` et son banc d'essai, de [SQLBasic](https://github.com/benedictemarty/SQLBasic) 0.9.0 (43ceb73) ; tous du même auteur.
+EUPL 1.2, voir [LICENSE](LICENSE). Les outils de `outils/`, l'amorce et les bibliothèques `outils.inc`, `sprites.inc` et `petit.inc` viennent de Phosquale (d95b6d5) ; l'interpréteur de `biblio/basic` et son banc d'essai, de [SQLBasic](https://github.com/benedictemarty/SQLBasic) 0.9.0 (43ceb73) ; tous du même auteur. L'éditeur de code est [CodeMirror 6](https://codemirror.net), sous licence MIT (`web/codemirror.LICENCE.txt`).
 [CMOC](http://sarrazip.com/dev/cmoc.html) (Pierre Sarrazin) et [lwtools](http://www.lwtools.ca/) (William Astle), sous GPL 3, ne sont pas inclus : `make cmoc` les télécharge.

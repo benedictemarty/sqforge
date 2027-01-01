@@ -29,7 +29,35 @@ sources = ["src/main.c", "src/niveaux.c"]     # facultatif ; plusieurs en C seul
 
 `./sqforge atelier [-d DOSSIER] [-p PORT]`. Il n'est ouvert qu'à cet ordinateur. Les projets sont dans `projets/`, que git ignore.
 
-- **Ctrl+S** enregistre, **Ctrl+B** construit, **Ctrl+Entrée** lance. Construire enregistre d'abord. À la première erreur, l'atelier montre la ligne.
+**Ctrl+S** enregistre, **Ctrl+B** construit, **Ctrl+Entrée** lance. Construire enregistre d'abord. À la première erreur, l'atelier montre la ligne.
+
+### Le projet
+
+Un projet réunit tout : code, sprites, images, tuiles, cartes, musiques et bruitages. La colonne de gauche les range par genre ; le **+** d'un genre en ajoute un.
+
+- **Fiche du projet** : nom et supports, sources à compiler en C, et la liste des ressources avec leurs emplois dans le code. Une ressource sans emploi prend quand même de la place dans le programme. Un clic sur un nom l'ouvre.
+- **Exporter le projet** donne un fichier `.zip` avec tout, sauf `build/`. **Importer un projet** le recrée ; si le nom est pris, la copie s'appelle `mine2`, et rien n'est remplacé.
+
+### L'éditeur de code
+
+Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile une copie du projet à chaque pause. En bas, la taille du programme ou le nombre de fautes.
+
+| Touches | Effet |
+|---|---|
+| Ctrl+Espace, ou en tapant | propositions : bibliothèque, dessins, musiques, mots du langage, noms du projet ; Entrée ou Tab accepte |
+| souris sur un nom | explication ; sur un nombre, ses trois écritures |
+| F12, ou Ctrl+clic | définition ; sur un dessin ou un air, ouvre son éditeur ; en BASIC, sur un numéro, va à la ligne |
+| Ctrl+F ; « Dans tout le projet » | chercher et remplacer ; chercher dans tous les sources |
+| Ctrl+/ | mettre en commentaire |
+| Alt+glisser ; Ctrl+D | sélection en colonne ; choisir aussi le mot suivant identique, pour écrire aux deux endroits |
+| Ctrl+Z, Ctrl+Y | annuler, rétablir ; gardés quand on passe d'un fichier à l'autre |
+
+- **Aller à…** liste les fonctions, étiquettes ou remarques du fichier.
+- **Renuméroter** (BASIC) : de dix en dix, `GOTO`, `GOSUB`, `THEN`, `ELSE`, `RESTORE` et `RESUME` compris. Refusé si un renvoi vise une ligne absente.
+- **Assembleur** : Tab va à la colonne suivante, Entrée revient en colonne 8 ; une instruction inconnue est en rouge.
+
+### Les dessins
+
 - **Sprites** : crayon, ligne, cadre, rectangle, disque, pot, pipette ; bouton droit : gomme. À l'enregistrement, la durée de chaque tracé s'affiche, en cycles ; une image en compte environ 17 500.
 - **Tuiles et cartes** : *Ajouter un fichier* `decors.til`, puis `niveau.map`. Dans une carte, choisir une tuile et peindre avec les mêmes outils ; le bouton droit remet la première tuile du jeu. Les traits jaunes marquent les limites d'un écran.
 - **Importer une image** : PNG, JPEG… ramenés à 256 points et aux 15 couleurs du Squale. Le noir devient transparent. En ligne de commande : `./sqforge importer photo.png dessins/titre.img -l 128` (demande Pillow).

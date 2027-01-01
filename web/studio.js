@@ -428,5 +428,6 @@ const Studio = (() => {
     addEventListener('keydown', touche); addEventListener('keyup', e => { if (presse === e.code) { presse = null; if (S.mode === 'musique') tais(); } });
     courbes();
   }
-  return { branche, ouvre, ferme, texte, montre: entree, etat: S };
+  const choisit_effet = nom => { if (S.mode === 'sons') S.n = Math.max(0, S.effets.findIndex(e => e.nom === nom)); };
+  return { branche, ouvre, ferme, choisit: choisit_effet, texte, montre: entree, etat: S };
 })();

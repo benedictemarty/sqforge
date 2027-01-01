@@ -19,10 +19,10 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     await p.click('#nouveau'); await p.fill('#d-nom', 'DEMO'); await p.selectOption('#d-langage', 'basic'); await p.press('#d-nom', 'Enter');
     await p.waitForSelector('[data-f="src/main.bas"][aria-current=true]');
     /* une faute : la ligne est montrée */
-    const bon = await p.inputValue('#code');
-    await p.fill('#code', '10 PRINT 1\n20 PRINT )(\n'); await p.click('#construire'); await journal('main.bas:2');
-    a.equal(await p.evaluate(() => { const c = document.getElementById('code'); return c.value.slice(c.selectionStart, c.selectionEnd); }), '20 PRINT )(');
-    await p.fill('#code', bon);
+    const bon = await p.evaluate(() => Code.texte());
+    await p.evaluate(() => Code.ecris('10 PRINT 1\n20 PRINT )(\n')); await p.click('#construire'); await journal('main.bas:2');
+    a.equal(await p.evaluate(() => { const e = Code.etat.vue.state, r = e.selection.main; return e.sliceDoc(r.from, r.to); }), '20 PRINT )(');
+    await p.evaluate(t => Code.ecris(t), bon);
     /* dessin d'un sprite : un trait, annuler, rétablir, transformer, enregistrer */
     await p.click('[data-f="dessins/sprites.spr"]'); await p.waitForSelector('#grille');
     await p.click('#sprite-neuf'); await p.fill('#nom', 'croix'); await p.press('#nom', 'Tab');

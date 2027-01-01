@@ -26,6 +26,8 @@ source + dessins --> Programme (morceaux de mémoire, lancement) --> cartouche .
 
 **Son.** Aucune source d'interruption régulière n'est câblée pour la musique : elle avance dans `trame`. Le joueur existe deux fois, en 6809 (`biblio/asm/musique.inc`) et en JavaScript (`web/son.js`, qui tourne dans un AudioWorklet). `test_musique` compare leurs onze registres, battement par battement, sur des airs et des bruitages tirés au hasard : changer l'un oblige à changer l'autre. Dans `web/studio.js`, le piano et la grille sont deux vues du même air ; l'annulation garde le texte du fichier.
 
+**Éditeur de code.** CodeMirror 6 est embarqué (`web/codemirror.js`, fait par `make editeur` depuis `outils/editeur`) : l'atelier ne demande rien au réseau. `forge/aide.py` lit noms et explications dans `squale.h`, `biblio/asm` et `dessins/` : rien n'est recopié, sauf les explications des instructions du 6809. `chaine.essaie` compile une copie du projet dans un dossier temporaire pour signaler les fautes pendant la frappe. Dans `web/atelier.js`, chaque ouverture porte un numéro (`tour`) : si une autre commence pendant l'attente du serveur, elle s'arrête.
+
 **BASIC.** L'image de SQLBasic est modifiée en trois endroits, trouvés par sa table de symboles :
 - `hinit` : le haut de la mémoire descend sous le bloc du texte et des dessins ;
 - `hkey` : va à `crochet`, qui rend les caractères du texte puis `RUN` ;

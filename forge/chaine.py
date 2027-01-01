@@ -2,9 +2,12 @@
 """Chaîne de fabrication : source -> Programme -> supports."""
 import re
 import shutil
+import tempfile
+from pathlib import Path
 
 from . import basic, dessin, supports
 from .commun import BIBLIO, Erreur, compilateur_c, lance, outil
+from .projet import SUPPORTS, Projet
 from .supports import Programme
 
 ASM = BIBLIO / 'asm'
@@ -75,7 +78,7 @@ def fait_c(p, tmp):
     (tmp / 'adresses.h').write_text(''.join(
         f'#define A_{n} 0x{v:04X}\n' for n, v in sym.items() if re.fullmatch(r'[a-z]\w*', n) and n not in noms and n not in d.tuiles), encoding='utf-8')
     sortie = tmp / 'programme.bin'
-    lance(cmoc, '--void-target', '--raw', f'--org={BASE:X}', f'--limit={base:X}', '--initial-s=DF00', '-i', f'--intdir={tmp}',
+    p.dit = lance(cmoc, '--void-target', '--raw', f'--org={BASE:X}', f'--limit={base:X}', '--initial-s=DF00', '-i', f'--intdir={tmp}',
           f'-I{tmp}', f'-I{BIBLIO / "c"}', f'-I{p.dossier / "src"}', '-o', sortie, *p.sources, BIBLIO / 'c/squale.c',
           env=env, cwd=p.dossier)
     return Programme([(BASE, sortie.read_bytes()), (base, biblio)], BASE)
@@ -132,6 +135,39 @@ suivant LDA ,-X
     return Programme([(0x100, b), *m, (PASSAGE, haut)], DEPLACE)
 
 
+def compile_(p, tmp):
+    return {'asm': fait_asm, 'c': fait_c, 'basic': fait_basic}[p.langage](p, tmp)
+
+
+FAUTE = re.compile(r'^(.*?)([\w-]+\.(?:asm|inc|c|h|bas|spr|img|til|map|mus|son)):(\d+)\s*:\s*(?:(warning|error):\s*)?(.*)$')
+
+
+def essaie(d, fichier, texte):
+    """Compile une copie du projet d, où « fichier » vaut « texte » ; rend (octets ou None, [{f, l, grave, m}]). Le projet n'est pas touché."""
+    with tempfile.TemporaryDirectory(prefix='sqforge-') as t:
+        c = Path(t) / d.name
+        shutil.copytree(d, c, ignore=lambda _, noms: [n for n in noms if n == 'build' or n.endswith('.neuf')])
+        (c / fichier).write_text(texte, encoding='utf-8')
+        taille, sortie = None, ''
+        try:
+            p = Projet(c)
+            p.dit = ''
+            (c / 'build/tmp').mkdir(parents=True)
+            taille = compile_(p, c / 'build/tmp').taille
+            sortie = p.dit
+        except Erreur as e:
+            sortie = str(e)
+        r = []
+        for x in sortie.splitlines():
+            m = FAUTE.match(x)
+            f = m and next((n for n in (f'src/{m[2]}', f'dessins/{m[2]}') if (c / n).is_file()), None)
+            if f:
+                r.append({'f': f, 'l': int(m[3]), 'grave': m[4] != 'warning', 'm': m[5]})
+            elif taille is None and not re.match(r'\d+ erreur', x) and x.strip():
+                r.append({'f': '', 'l': 0, 'grave': True, 'm': x.replace(f'{c}/', '')})
+        return taille, r
+
+
 def construit(p, dit=print):
     """Fabrique tout ce que demande le projet ; rend {support: fichier}."""
     tmp = p.build / 'tmp'
@@ -139,7 +175,7 @@ def construit(p, dit=print):
     tmp.mkdir(parents=True)
     for s in supports_possibles(p):                           # une vieille sortie ne doit pas passer pour neuve
         s.unlink(missing_ok=True)
-    prog = {'asm': fait_asm, 'c': fait_c, 'basic': fait_basic}[p.langage](p, tmp)
+    prog = compile_(p, tmp)
     dit(f'{p.nom} : {prog.taille} octets, lancement en ${prog.lancement:04X}')
     for a, d in prog.morceaux:
         dit(f'  ${a:04X}-${a + len(d) - 1:04X}  {len(d)} octets')
@@ -158,5 +194,4 @@ def construit(p, dit=print):
 
 
 def supports_possibles(p):
-    from .projet import SUPPORTS
     return [p.sortie(s) for s in SUPPORTS]

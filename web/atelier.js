@@ -30,44 +30,91 @@ async function projets(choix) {
   if (!l.length) return;
   await ouvreProjet(l.includes(choix) ? choix : l[0]);
 }
+/* chaque ouverture annule la précédente, si elle attend encore le serveur */
+let tour = 0;
 async function ouvreProjet(nom) {
+  const moi = ++tour;
   await enregistre();
+  if (moi !== tour) return;
   E.projet = $('projet').value = nom; localStorage.setItem('projet', nom);
   E.fichier = '';
   const l = await fichiers();
+  if (moi !== tour) return;
+  Code.oublie();
   await ouvre(l.find(f => /^src\/main\./.test(f)) || l[0]);
 }
+const GENRES = [['Code', /^src\//, ''], ['Sprites', /\.spr$/, 'spr'], ['Images', /\.img$/, 'img'], ['Tuiles', /\.til$/, 'til'], ['Cartes', /\.map$/, 'map'], ['Musiques', /\.mus$/, 'mus'], ['Bruitages', /\.son$/, 'son'], ['Réglages', /./, null]];
 async function fichiers() {
-  const l = await api('projets/' + E.projet);
-  $('fichiers').replaceChildren(...l.map(f => {
+  const nom = E.projet, l = await api('projets/' + nom), pris = new Set();
+  if (nom !== E.projet) return l;
+  E.liste = l;
+  const ligne = f => {
     const li = document.createElement('li'), b = document.createElement('button');
-    b.textContent = f; b.dataset.f = f; b.onclick = surete(() => ouvre(f)); li.append(b);
+    b.textContent = f.split('/').pop(); b.title = f; b.dataset.f = f; b.setAttribute('aria-current', f === E.fichier); b.onclick = surete(() => ouvre(f)); li.append(b);
     if (f !== 'sqforge.toml' && !/^src\/main\./.test(f)) {
       const x = document.createElement('button');
       x.textContent = '×'; x.title = `Retirer ${f} (gardé dans build/corbeille)`; x.setAttribute('aria-label', x.title);
       x.onclick = surete(async () => {
         await enregistre();
-        await api(url(f), { method: 'DELETE' });
+        await api(url(f), { method: 'DELETE' }); Code.oublie(f);
         const l = await fichiers();
         if (E.fichier === f) { E.fichier = ''; await ouvre(l.find(g => /^src\/main\./.test(g)) || 'sqforge.toml'); }
+        else if (E.mode === 'fiche') await fiche();
       });
       li.append(x);
     }
     return li;
+  };
+  $('fichiers').replaceChildren(...GENRES.flatMap(([titre, motif, ext]) => {
+    const g = l.filter(f => motif.test(f) && !pris.has(f) && pris.add(f));
+    if (!g.length && ext === null) return [];
+    const h = document.createElement('h2'), u = document.createElement('ul');
+    h.textContent = titre; u.setAttribute('aria-label', titre); u.append(...g.map(ligne));
+    if (ext !== null) { const b = document.createElement('button'); b.textContent = '+'; b.title = `Ajouter : ${titre.toLowerCase()}`; b.setAttribute('aria-label', b.title); b.dataset.plus = ext || 'code'; b.onclick = surete(() => ajouteFichier(ext)); h.append(b); }
+    return [h, u];
   }));
   return l;
 }
-async function ouvre(f) {
+const lisFiche = () => api(`projets/${E.projet}/fiche`);
+function panneau(nom) { for (const p of ['accueil', 'texte', 'dessin', 'studio', 'fiche']) $(p).hidden = p !== nom; $('ouvre-fiche').setAttribute('aria-pressed', nom === 'fiche'); }
+/* la fiche : réglages du projet, et toutes ses ressources avec leurs emplois dans le code */
+async function fiche() {
+  if (!E.projet) throw new Error('aucun projet');
+  const moi = ++tour;
   await enregistre();
-  const t = await api(url(f));
-  Studio.ferme();
+  const f = await lisFiche();
+  if (moi !== tour) return;
+  Studio.ferme(); Code.quitte();
+  E.fichier = ''; E.mode = 'fiche'; marque(false); panneau('fiche');
+  for (const b of document.querySelectorAll('#fichiers [data-f]')) b.setAttribute('aria-current', false);
+  $('f-titre').textContent = `${E.projet} : ${{ asm: 'assembleur', c: 'C', basic: 'BASIC' }[f.langage] || 'réglages à corriger'}`; $('f-faute').textContent = f.faute || ''; $('f-reglages').hidden = !!f.faute;
+  $('f-nom').value = f.nom; for (const c of document.querySelectorAll('#f-reglages [value]')) c.checked = f.supports.includes(c.value);
+  $('f-sources').hidden = f.langage !== 'c';
+  $('f-sources').replaceChildren($('f-sources').firstElementChild, ...E.liste.filter(x => /^src\/.*\.c$/.test(x)).map(x => { const l = document.createElement('label'), c = document.createElement('input'); c.type = 'checkbox'; c.dataset.source = x; c.checked = f.sources.includes(x); l.append(c, ' ' + x.slice(4)); return l; }));
+  const inutiles = f.ressources.filter(r => !r.u).length, s = n => n > 1 ? 's' : '';
+  $('f-bilan').textContent = `${f.ressources.length} ressource${s(f.ressources.length)}` + (inutiles ? `, dont ${inutiles} sans emploi dans le code ; elles prennent quand même de la place` : '');
+  $('f-table').replaceChildren(...f.ressources.map(r => {
+    const t = document.createElement('tr'), b = document.createElement('button'); b.textContent = r.n; b.onclick = surete(() => ouvre(r.f, r.n));
+    for (const x of [b, r.s, r.d, r.f, r.u || 'aucun']) { const c = document.createElement('td'); c.append(x); t.append(c); } if (!r.u) t.lastChild.className = 'inutile';
+    return t;
+  }));
+}
+async function ouvre(f, nom) {
+  const moi = ++tour;
+  await enregistre();
+  if (moi !== tour) return;
+  const [t, fi] = await Promise.all([api(url(f)), lisFiche()]);
+  if (moi !== tour) return;
+  Studio.ferme(); Code.quitte();
   E.fichier = f; E.passe = []; E.futur = []; E.mode = 'texte'; E.sprites = E.image = E.til = E.carte = null;
   try {
     if (f.endsWith('.spr')) { E.sprites = Dessin.litSprites(t); E.mode = 'sprites'; E.n = 0; }
     if (f.endsWith('.til')) { E.til = Dessin.litTuiles(t); E.mode = 'tuiles'; E.n = 0; }
     if (f.endsWith('.map')) {
       const c = Dessin.litCarte(t);
-      E.jeux = await jeux();
+      const j = await jeux();
+      if (moi !== tour) return;
+      E.jeux = j;
       if (!E.jeux[c.jeu]) throw new Error(`tuiles « ${c.jeu} » absentes de dessins/*.til`);
       const s = c.p.flat().find(x => !E.jeux[c.jeu].tuiles.some(u => u.signe === x));
       if (s) throw new Error(`« ${s} » n'est pas une tuile de ${c.jeu}`);
@@ -77,12 +124,13 @@ async function ouvre(f) {
     if (f.endsWith('.img')) { E.image = Dessin.litImage(t); E.mode = 'image'; }
   } catch (e) { E.mode = 'texte'; E.sprites = E.image = E.til = E.carte = null; journal(`${f} : ${e.message} ; ouvert comme un texte`, true); }
   for (const b of document.querySelectorAll('#fichiers [data-f]')) b.setAttribute('aria-current', b.dataset.f === f);
-  $('accueil').hidden = true; $('texte').hidden = E.mode !== 'texte'; $('dessin').hidden = ['texte', 'studio'].includes(E.mode); $('studio').hidden = E.mode !== 'studio'; $('choix-sprite').hidden = !liste(); $('zone-glisse').hidden = E.mode !== 'sprites'; $('zone-genre').hidden = E.mode !== 'tuiles';
+  panneau({ texte: 'texte', studio: 'studio' }[E.mode] || 'dessin'); $('choix-sprite').hidden = !liste(); $('zone-glisse').hidden = E.mode !== 'sprites'; $('zone-genre').hidden = E.mode !== 'tuiles';
   $('palette').hidden = E.mode === 'carte'; $('tuiles').hidden = $('zone-jeu').hidden = E.mode !== 'carte'; $('tourne').hidden = E.mode === 'carte'; $('quoi').textContent = E.mode === 'tuiles' ? 'Tuile' : 'Sprite';
-  if (E.mode === 'texte') { $('code').value = t; $('code').scrollTop = 0; numeros(); }
-  else if (E.mode === 'studio') Studio.montre();
+  if (E.mode === 'texte') Code.ouvre(f, t, fi);
+  else if (E.mode === 'studio') { if (nom) Studio.choisit(nom); Studio.montre(); }
   else {
     if (E.mode === 'sprites' && !E.sprites.sprites.length) E.sprites.sprites.push({ nom: 'dessin', l: 16, h: 16, glisse: [], p: Dessin.vide(16, 16) });
+    if (nom && liste()) E.n = Math.max(0, liste().findIndex(x => x.nom === nom));
     $('zoom').value = { image: 3, carte: 2 }[E.mode] || 20; if (E.mode === 'carte') faitTuiles(); montre();
   }
   marque(false);
@@ -90,18 +138,12 @@ async function ouvre(f) {
 async function enregistre() {
   if (!E.neuf || !E.fichier) return;
   if (E.mode === 'sprites') lisGlisse();
-  const t = E.mode === 'texte' ? $('code').value : { image: () => Dessin.ecritImage(E.image), sprites: () => Dessin.ecritSprites(E.sprites), tuiles: () => Dessin.ecritTuiles(E.til), carte: () => Dessin.ecritCarte(E.carte), studio: Studio.texte }[E.mode]();
+  const t = E.mode === 'texte' ? Code.texte() : { image: () => Dessin.ecritImage(E.image), sprites: () => Dessin.ecritSprites(E.sprites), tuiles: () => Dessin.ecritTuiles(E.til), carte: () => Dessin.ecritCarte(E.carte), studio: Studio.texte }[E.mode]();
   const f = E.fichier;
   marque(false);
   try { await api(url(f), { method: 'PUT', body: t }); } catch (e) { marque(true); throw e; }
   if (E.mode === 'sprites') try { $('info').textContent = (await api('sprites', { method: 'POST', body: t })).message; } catch (e) { journal(e.message, true); }
 }
-function numeros() {
-  const n = $('code').value.split('\n').length;
-  if ($('numeros').dataset.n !== String(n)) { $('numeros').dataset.n = n; $('numeros').textContent = Array.from({ length: n }, (_, i) => i + 1).join('\n'); }
-  $('numeros').scrollTop = $('code').scrollTop;
-}
-
 /* ---------- construction ---------- */
 async function construit() {
   if (!E.projet) throw new Error('aucun projet');
@@ -121,8 +163,7 @@ async function va(nom, ligne) {                                   /* première e
   if (!f) return;
   const j = $('journal').textContent;
   if (f !== E.fichier) { await ouvre(f); journal(j, true); }
-  const l = $('code').value.split('\n'), d = l.slice(0, ligne - 1).join('\n').length + (ligne > 1);
-  $('code').focus(); $('code').setSelectionRange(d, d + (l[ligne - 1] || '').length); $('code').scrollTop = Math.max(0, (ligne - 8) * 19); numeros();
+  Code.va(ligne);
 }
 async function lance() {
   const r = await construit();
@@ -257,6 +298,27 @@ $('grille').addEventListener('pointerup', () => { if (trace) { const p = trace.p
 $('grille').addEventListener('pointercancel', () => { trace = null; dessine(); });
 $('grille').addEventListener('contextmenu', e => e.preventDefault());
 
+async function ajouteFichier(ext) {                                 /* ext : genre connu, seul le nom est demandé */
+  if (!E.projet) throw new Error('aucun projet');
+  let f = await demande('Ajouter un fichier', ext ? `Nom du fichier .${ext} :` : 'Nom (.asm .inc .c .h .bas, .spr sprites, .img image, .til tuiles, .map carte, .mus musique, .son bruitages) :');
+  if (!f) return;
+  if (ext && !f.endsWith('.' + ext)) f += '.' + ext;
+  if (!f.includes('/')) f = (/\.(spr|img|til|map|mus|son)$/.test(f) ? 'dessins/' : 'src/') + f;
+  if ([...document.querySelectorAll('#fichiers [data-f]')].some(b => b.dataset.f === f)) throw new Error(`${f} existe déjà`);
+  const nom = f.split('/').pop().replace(/\.\w+$/, '').replace(/\W/g, '_');
+  let debut = null;
+  if (f.endsWith('.til')) debut = `tuiles ${nom} 16\ntuile . vide 0\n${('.'.repeat(16) + '\n').repeat(16)}tuile # mur 1\n${('3333333.33333333\n'.repeat(3) + '.'.repeat(16) + '\n' + '333.33333333333.\n'.repeat(3) + '.'.repeat(16) + '\n').repeat(2)}`;
+  if (f.endsWith('.map')) {
+    const j = Object.values(await jeux())[0];
+    if (!j) throw new Error('créer d\'abord des tuiles : un fichier .til');
+    const n = 256 / j.cote; debut = `carte ${nom} ${j.jeu} ${n} ${n}\n${(j.tuiles[0].signe.repeat(n) + '\n').repeat(n)}`;
+  }
+  if (f.endsWith('.mus')) debut = Son.ecritMusique({ nom, tempo: 6, reprise: 0, instruments: Son.INSTRUMENTS, pas: Array.from({ length: 64 }, () => [null, null, null]) });
+  if (f.endsWith('.son')) debut = Son.ecritEffets([{ nom, b: Son.MODELES.saut(() => .5) }]);
+  const t = debut || (f.endsWith('.spr') ? `fond 7\nsprite ${nom} 16 16\n${('.'.repeat(16) + '\n').repeat(16)}` : f.endsWith('.img') ? `image ${nom} 128 128\n${('.'.repeat(128) + '\n').repeat(128)}` : '');
+  await enregistre(); await api(url(f), { method: 'PUT', body: t }); await fichiers(); await ouvre(f);
+  }
+
 function branche() {
   for (const c of ['.', ...Dessin.SIGNES]) {
     const b = document.createElement('button'), noms = 'blanc jaune rose rouge cyan vert bleu noir'.split(' '), i = parseInt(c, 16);
@@ -314,25 +376,7 @@ function branche() {
     await api('projets', { method: 'POST', body: JSON.stringify({ nom, langage: $('d-langage').value }) });
     await projets(nom);
   });
-  $('ajouter').onclick = surete(async () => {
-    if (!E.projet) throw new Error('aucun projet');
-    let f = await demande('Ajouter un fichier', 'Nom (.asm .inc .c .h .bas, .spr sprites, .img image, .til tuiles, .map carte, .mus musique, .son bruitages) :');
-    if (!f) return;
-    if (!f.includes('/')) f = (/\.(spr|img|til|map|mus|son)$/.test(f) ? 'dessins/' : 'src/') + f;
-    if ([...document.querySelectorAll('#fichiers [data-f]')].some(b => b.dataset.f === f)) throw new Error(`${f} existe déjà`);
-    const nom = f.split('/').pop().replace(/\.\w+$/, '').replace(/\W/g, '_');
-    let debut = null;
-    if (f.endsWith('.til')) debut = `tuiles ${nom} 16\ntuile . vide 0\n${('.'.repeat(16) + '\n').repeat(16)}tuile # mur 1\n${('3333333.33333333\n'.repeat(3) + '.'.repeat(16) + '\n' + '333.33333333333.\n'.repeat(3) + '.'.repeat(16) + '\n').repeat(2)}`;
-    if (f.endsWith('.map')) {
-      const j = Object.values(await jeux())[0];
-      if (!j) throw new Error('créer d\'abord des tuiles : un fichier .til');
-      const n = 256 / j.cote; debut = `carte ${nom} ${j.jeu} ${n} ${n}\n${(j.tuiles[0].signe.repeat(n) + '\n').repeat(n)}`;
-    }
-    if (f.endsWith('.mus')) debut = Son.ecritMusique({ nom, tempo: 6, reprise: 0, instruments: Son.INSTRUMENTS, pas: Array.from({ length: 64 }, () => [null, null, null]) });
-    if (f.endsWith('.son')) debut = Son.ecritEffets([{ nom, b: Son.MODELES.saut(() => .5) }]);
-    const t = debut || (f.endsWith('.spr') ? `fond 7\nsprite ${nom} 16 16\n${('.'.repeat(16) + '\n').repeat(16)}` : f.endsWith('.img') ? `image ${nom} 128 128\n${('.'.repeat(128) + '\n').repeat(128)}` : '');
-    await enregistre(); await api(url(f), { method: 'PUT', body: t }); await fichiers(); await ouvre(f);
-  });
+  $('ajouter').onclick = surete(() => ajouteFichier());
   $('import').onchange = surete(async () => {
     const s = $('import').files[0]; $('import').value = '';
     if (!s) return;
@@ -350,15 +394,28 @@ function branche() {
     journal(`${f} : ${l} × ${h} points, ramenés aux 15 couleurs du Squale ; le noir est transparent`);
   });
   $('enregistrer').onclick = surete(enregistre); $('construire').onclick = surete(construit); $('lancer').onclick = surete(lance);
-  $('code').oninput = () => { marque(true); numeros(); }; $('code').onscroll = numeros;
-  $('code').onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); const a = $('code').selectionStart - ($('code').value.lastIndexOf('\n', $('code').selectionStart - 1) + 1); $('code').setRangeText(' '.repeat(8 - a % 8), $('code').selectionStart, $('code').selectionEnd, 'end'); marque(true); numeros(); } };
+  $('ouvre-fiche').onclick = surete(fiche);
+  $('f-reglages').onsubmit = e => { e.preventDefault(); surete(async () => {
+    const r = { nom: $('f-nom').value.trim(), supports: [...document.querySelectorAll('#f-reglages [value]:checked')].map(c => c.value) }, l = [...document.querySelectorAll('[data-source]:checked')].map(c => c.dataset.source);
+    if (!$('f-sources').hidden) r.sources = l;
+    await api(`projets/${E.projet}/reglages`, { method: 'PUT', body: JSON.stringify(r) }); await fiche(); journal('Réglages enregistrés dans sqforge.toml');
+  })(); };
+  $('f-exporte').onclick = surete(async () => { await enregistre(); const a = document.createElement('a'); a.href = `/api/projets/${E.projet}/archive`; a.download = E.projet + '.zip'; a.click(); });
+  $('importe').onchange = surete(async () => {
+    const f = $('importe').files[0]; $('importe').value = '';
+    if (!f) return;
+    await enregistre(); const r = await api('archives', { method: 'POST', body: f });
+    await projets(r.nom); await fiche(); journal(`${f.name} : projet « ${r.nom} » créé`);
+  });
   addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || $('dialogue').open) return;
-    const k = e.key.toLowerCase(), b = { s: 'enregistrer', b: 'construire', enter: 'lancer' }[k] || (E.mode !== 'texte' && document.activeElement.tagName !== 'INPUT' && { z: E.mode === 'studio' ? 's-defait' : 'defait', y: E.mode === 'studio' ? 's-refait' : 'refait' }[k]);
+    const k = e.key.toLowerCase(), b = { s: 'enregistrer', b: 'construire', enter: 'lancer' }[k] || (!['texte', 'fiche'].includes(E.mode) && document.activeElement.tagName !== 'INPUT' && { z: E.mode === 'studio' ? 's-defait' : 'defait', y: E.mode === 'studio' ? 's-refait' : 'refait' }[k]);
     if (b) { e.preventDefault(); $(b).click(); }
   });
   addEventListener('beforeunload', e => { if (E.neuf) e.preventDefault(); });
 }
+Code.branche({ marque: () => marque(true), journal, surete, ouvre, verifie: (fichier, texte) => api(`projets/${E.projet}/verifier`, { method: 'POST', body: JSON.stringify({ fichier, texte }) }),
+  textes: async () => Object.fromEntries(await Promise.all(E.liste.filter(f => /^src\//.test(f)).map(async f => [f, await api(url(f))]))) });
 Studio.branche({ marque: () => marque(true), journal, surete });
 surete(async () => {
   const e = await api('etat');

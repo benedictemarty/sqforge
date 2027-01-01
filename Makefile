@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: EUPL-1.2
-# make : outils | make cmoc : compilateur C | make tests | make atelier | make exemples | make clean
+# make : outils | make editeur : refait web/codemirror.js (npm) | make cmoc : compilateur C | make tests | make atelier | make exemples | make clean
 CC ?= cc
 CFLAGS ?= -O2
 PYTHON ?= python3
@@ -11,7 +11,7 @@ CMVER := 0.1.103
 CMSUM := d55f1eb6807eaeb6e163ed441fec60eca0bd60148e472e7b5b9fe4332cb040ab
 C := $(CURDIR)/build/cmoc
 
-.PHONY: all cmoc tests atelier exemples clean
+.PHONY: all editeur cmoc tests atelier exemples clean
 .DELETE_ON_ERROR:
 all: $(OUTILS)
 $(O):
@@ -37,6 +37,12 @@ $(C)/bin/cmoc:
 	$(MAKE) -j4 -C build/src/lwtools-$(LWVER) > build/src/lwtools.log 2>&1 || { tail -20 build/src/lwtools.log; exit 1; }
 	cd build/src/lwtools-$(LWVER) && cp lwasm/lwasm lwlink/lwlink lwlink/lwobjdump lwar/lwar $(C)/bin/
 	cd build/src/cmoc-$(CMVER) && export PATH="$(C)/bin:$$PATH" && { ./configure --prefix=$(C) && $(MAKE) -j4 && $(MAKE) install; } > ../cmoc.log 2>&1 || { tail -20 ../cmoc.log; exit 1; }
+
+# éditeur de code : web/codemirror.js est dans le dépôt ; à refaire seulement pour changer de version
+editeur:
+	mkdir -p build/editeur && cp outils/editeur/* build/editeur/
+	cd build/editeur && npm ci --no-audit --no-fund && npx esbuild entree.js --bundle --minify --format=iife --global-name=CM --legal-comments=none --outfile=../../web/codemirror.js
+	{ echo "web/codemirror.js contient CodeMirror 6 et Lezer, https://codemirror.net, sous la licence suivante."; echo; cat build/editeur/node_modules/@codemirror/state/LICENSE; } > web/codemirror.LICENCE.txt
 
 tests: all build/pilote
 	sh tests/lance.sh

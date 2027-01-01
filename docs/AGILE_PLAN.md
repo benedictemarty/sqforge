@@ -29,6 +29,13 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 | 2.2b Je compose au piano ou à la grille, et j'entends ce que jouera le Squale | `test_son.js`, `test_atelier.js`, `test_musique` |
 | 2.2c J'importe un MIDI, j'exporte un WAV | `test_son.js`, `test_atelier.js` |
 
+## Itération 4, version 0.4.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.7 J'écris mon code avec couleurs, propositions, explications et fautes pendant la frappe | `test_code.js`, `test_langues.js`, `test_projet` |
+| 2.8 Mon projet réunit toutes ses ressources, et s'échange en un fichier | `test_projet`, `test_code.js` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |

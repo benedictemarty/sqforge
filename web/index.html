@@ -12,6 +12,7 @@
   <h1>SqForge</h1>
   <label>Projet <select id="projet"></select></label>
   <button id="nouveau">Nouveau…</button>
+  <label class="bouton">Importer un projet<input type="file" id="importe" accept=".zip,application/zip"></label>
   <span class="vide"></span>
   <button id="enregistrer" title="Ctrl+S">Enregistrer</button>
   <button id="construire" title="Ctrl+B">Construire</button>
@@ -20,13 +21,36 @@
 </header>
 <main>
   <nav aria-label="Fichiers">
-    <ul id="fichiers"></ul>
+    <button id="ouvre-fiche">Fiche du projet</button>
+    <div id="fichiers"></div>
     <button id="ajouter">Ajouter un fichier…</button>
     <label class="bouton">Importer une image<input type="file" id="import" accept="image/*"></label>
   </nav>
   <section id="centre">
     <p id="accueil">Choisissez un projet, ou créez-en un : assembleur, C ou BASIC.</p>
-    <div id="texte" hidden><pre id="numeros" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Source" wrap="off"></textarea></div>
+    <div id="texte" hidden>
+      <div class="barre" role="toolbar" aria-label="Code">
+        <select id="c-plan" aria-label="Aller à un symbole"></select>
+        <button id="c-remplace" title="Ctrl+F">Chercher, remplacer</button>
+        <label>Dans tout le projet <input id="c-cherche" type="search" size="14"></label>
+        <button id="c-renum" title="De dix en dix, renvois compris">Renuméroter</button>
+      </div>
+      <div id="c-resultats" hidden></div>
+      <div id="code"></div>
+      <div class="barre etat"><output id="c-place"></output><output id="c-fautes"></output></div>
+    </div>
+    <div id="fiche" hidden>
+      <h2 id="f-titre"></h2>
+      <p id="f-faute" role="alert"></p>
+      <form id="f-reglages" class="barre">
+        <label>Nom sur les supports <input id="f-nom" size="9" maxlength="8"></label>
+        <fieldset><legend>Supports</legend><label><input type="checkbox" value="cartouche"> cartouche</label><label><input type="checkbox" value="cassette"> cassette</label><label><input type="checkbox" value="disquette"> disquette</label></fieldset>
+        <fieldset id="f-sources"><legend>Sources compilées</legend></fieldset>
+        <button class="fort">Appliquer</button>
+      </form>
+      <div class="barre"><button id="f-exporte">Exporter le projet</button><span id="f-bilan"></span></div>
+      <div id="f-liste"><table><thead><tr><th>Ressource</th><th>Genre</th><th>Détail</th><th>Fichier</th><th>Emplois</th></tr></thead><tbody id="f-table"></tbody></table></div>
+    </div>
     <div id="dessin" hidden>
       <div class="barre" id="choix-sprite">
         <label><span id="quoi">Sprite</span> <select id="sprite"></select></label>
@@ -114,6 +138,9 @@
 <script src="dessin.js"></script>
 <script src="son.js"></script>
 <script src="studio.js"></script>
+<script src="codemirror.js"></script>
+<script src="langues.js"></script>
+<script src="code.js"></script>
 <script src="atelier.js"></script>
 </body>
 </html>

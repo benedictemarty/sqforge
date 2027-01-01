@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from . import chaine, dessin, projet
+from . import aide, chaine, dessin, projet
 from .commun import RACINE, VERSION, Erreur, lance, outil, phosquale
 
 TAILLE = 1 << 20
@@ -25,6 +25,7 @@ class Atelier(ThreadingHTTPServer):
     def __init__(self, dossier, port):
         self.dossier = Path(dossier).resolve()
         self.dossier.mkdir(parents=True, exist_ok=True)
+        self.verrou_essai = threading.Lock()
         self.verrou = threading.Lock()                        # une construction à la fois
         super().__init__(('127.0.0.1', port), Demande)
 
@@ -131,12 +132,32 @@ class Demande(BaseHTTPRequestHandler):
                     raise Erreur('nom : une lettre, puis lettres ou chiffres, huit au plus')
                 projet.nouveau(s.dossier / j['nom'], j['langage'])
                 return self.repond(201, {'nom': j['nom']})
+        if methode == 'POST' and mots == ['archives']:
+            return self.repond(201, {'nom': projet.desarchive(corps, s.dossier, SOURCE)})
         if methode == 'POST' and mots == ['sprites']:             # essai d'un dessin : durées annoncées par l'outil
             return self.repond(200, {'message': essai_sprites(corps.decode())})
         if len(mots) >= 2 and mots[0] == 'projets':
             d = self.dossier_projet(mots[1])
             if len(mots) == 2 and methode == 'GET':
                 return self.repond(200, [n for p in sorted(d.rglob('*')) if p.is_file() and SOURCE.fullmatch(n := p.relative_to(d).as_posix())])
+            if mots[2:] == ['fiche'] and methode == 'GET':
+                try:
+                    p = projet.Projet(d)
+                    f = {'nom': p.nom, 'langage': p.langage, 'supports': p.supports, 'sources': [x.relative_to(p.dossier).as_posix() for x in p.sources], 'mots': aide.mots(p.langage)}
+                except Erreur as e:                           # réglages fautifs : les ressources se montrent quand même
+                    f = {'faute': str(e), 'nom': d.name, 'langage': '', 'supports': [], 'sources': [], 'mots': []}
+                return self.repond(200, {**f, 'ressources': aide.ressources(d)})
+            if mots[2:] == ['reglages'] and methode == 'PUT':
+                projet.regle(projet.Projet(d), json.loads(corps))
+                return self.repond(200, {})
+            if mots[2:] == ['archive'] and methode == 'GET':
+                return self.repond(200, projet.archive(projet.Projet(d), SOURCE), 'application/zip')
+            if mots[2:] == ['verifier'] and methode == 'POST':
+                j = json.loads(corps)
+                self.chemin(d, j['fichier'])
+                with s.verrou_essai:
+                    taille, fautes = chaine.essaie(d, j['fichier'], j['texte'])
+                return self.repond(200, {'taille': taille, 'fautes': fautes})
             if mots[2:] == ['construire'] and methode == 'POST':
                 texte = []
                 with s.verrou:

@@ -17,6 +17,9 @@ part chaine-asm $P tests/test_chaine.py -k "(support or saine) and asm"
 part chaine-basic $P tests/test_chaine.py -k "(support or saine) and basic"
 part chaine-c $P tests/test_chaine.py -k "(support or saine) and not asm and not basic"
 part dessin node --test tests/test_dessin.js
+part langues node --test tests/test_langues.js
+part projet $P tests/test_projet.py
+part code node tests/test_code.js
 part son node --test tests/test_son.js
 part atelier node tests/test_atelier.js
 wait
