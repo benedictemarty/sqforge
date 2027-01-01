@@ -67,7 +67,7 @@ func faitAsm(p *Projet, tmp string) (*Programme, error) {
 	if err := metLettres(tmp); err != nil {
 		return nil, err
 	}
-	r, err := assemble(p.Sources[0], tmp, "programme", filepath.Join(p.Dossier, "src"))
+	r, err := assemble(p.Sources[0], tmp, "programme", p.dossiersSrc()...)
 	if err != nil {
 		return nil, err
 	}
@@ -169,9 +169,12 @@ func faitC(p *Projet, tmp string) (*Programme, error) {
 		}
 	}
 	sortie := filepath.Join(tmp, "programme.bin")
-	mots := []string{"--void-target", "--raw", fmt.Sprintf("--org=%X", base), fmt.Sprintf("--limit=%X", biblio.Adresse), "--initial-s=DF00", "-i", "--intdir=" + tmp,
-		"-I" + tmp, "-I" + filepath.Join(p.Dossier, "src"), "-o", sortie}
-	if p.compilateur, err = lance(p.Dossier, c, slices.Concat(mots, p.Sources, []string{filepath.Join(tmp, "squale.c")})...); err != nil {
+	mots := []string{"--void-target", "--raw", fmt.Sprintf("--org=%X", base), fmt.Sprintf("--limit=%X", biblio.Adresse), "--initial-s=DF00", "-i", "--intdir=" + tmp, "-I" + tmp}
+	for _, dir := range p.dossiersSrc() {
+		mots = append(mots, "-I"+dir)
+	}
+	mots = append(mots, "-o", sortie)
+	if p.compilateur, err = lance(p.Dossier, c, slices.Concat(mots, p.Sources, p.sourcesBiblioC(), []string{filepath.Join(tmp, "squale.c")})...); err != nil {
 		return nil, err
 	}
 	o, err := os.ReadFile(sortie)

@@ -30,20 +30,28 @@ bibliotheques = ["commun"]                    # facultatif ; ressources partagé
 
 ### Bibliothèques partagées
 
-Pour réutiliser des ressources d'un projet à l'autre au lieu de les recopier, on les met dans une **bibliothèque** : un dossier `dessins/` (sprites, images, tuiles, cartes, musiques, bruitages) rangé à côté des projets, sous `bibliotheques/`.
+Pour réutiliser des ressources **et du code** d'un projet à l'autre au lieu de les recopier, on les met dans une **bibliothèque** : un dossier rangé à côté des projets, sous `bibliotheques/`, avec un `dessins/` (sprites, images, tuiles, cartes, musiques, bruitages) et un `src/` (`.inc` en assembleur, `.h`/`.c` en C).
 
 ```
 bibliotheques/
   commun/
     dessins/*.spr *.son ...
+    src/*.inc | *.h *.c
 JEU/
   sqforge.toml        # bibliotheques = ["commun"]
   ...
 ```
 
-Un projet déclare `bibliotheques = ["commun", ...]` dans son `sqforge.toml` : les ressources de ces bibliothèques s'ajoutent aux siennes, utilisables par leur nom (`#SPRITE coeur,…` en BASIC, comme si elles étaient dans le projet) et proposées par l'autocomplétion de l'éditeur. Un nom de ressource employé à la fois dans le projet et dans une bibliothèque est une faute. L'emplacement par défaut, `bibliotheques/` à côté des projets, se change avec la variable d'environnement `SQUALE_BIBLIO`.
+Un projet déclare `bibliotheques = ["commun", ...]` dans son `sqforge.toml` :
 
-Cette première étape partage les **ressources** ; le partage de code (assembleur, C, BASIC) viendra ensuite (voir `docs/adr/0005-bibliotheques.md`).
+- Les **ressources** des bibliothèques s'ajoutent aux siennes, utilisables par leur nom (`#SPRITE coeur,…` en BASIC, comme si elles étaient dans le projet). Un nom employé à la fois dans le projet et dans une bibliothèque est une faute.
+- En **assembleur**, les `src/` des bibliothèques s'ajoutent aux dossiers de recherche d'`INCLUDE` : on écrit `INCLUDE "cadre.inc"`.
+- En **C**, ils deviennent des `-I` (les `.h` sont trouvés) et les `.c` des bibliothèques sont compilés et liés avec le projet.
+- Les symboles ainsi rendus disponibles (ressources, routines, fonctions, constantes) sont proposés par l'autocomplétion de l'éditeur.
+
+L'emplacement par défaut, `bibliotheques/` à côté des projets, se change avec la variable d'environnement `SQUALE_BIBLIO`.
+
+Le partage de **code BASIC** (par labels et `#import`) viendra ensuite (voir `docs/adr/0005-bibliotheques.md`).
 
 ## Atelier
 

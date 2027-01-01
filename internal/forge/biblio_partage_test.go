@@ -89,6 +89,64 @@ func TestBibliothequePartagee(t *testing.T) {
 	}
 }
 
+// TestBibliothequeCode : un projet emploie du code d'une bibliothèque — une routine en
+// assembleur (INCLUDE), une fonction en C (.h + .c liés) — et les symboles sont proposés.
+func TestBibliothequeCode(t *testing.T) {
+	racine := t.TempDir()
+	biblio := filepath.Join(racine, "bibliotheques")
+	t.Setenv("SQUALE_BIBLIO", biblio)
+
+	ecrire := func(parts ...string) {
+		t.Helper()
+		contenu := parts[len(parts)-1]
+		f := filepath.Join(parts[:len(parts)-1]...)
+		if err := os.MkdirAll(filepath.Dir(f), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, []byte(contenu), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// assembleur : une routine « cadre » dans la bibliothèque « boite »
+	ecrire(biblio, "boite", "src", "cadre.inc", "; cadre : routine d'exemple de la bibliotheque\ncadre   RTS\n")
+	asmjeu := filepath.Join(racine, "asmjeu")
+	ecrire(asmjeu, "sqforge.toml", "nom = \"ASMJEU\"\nlangage = \"asm\"\nsupports = [\"cartouche\"]\nbibliotheques = [\"boite\"]\n")
+	ecrire(asmjeu, "src", "main.asm", "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n        JSR cadre\n        BRA debut\n\n        INCLUDE \"dessins.inc\"\n        INCLUDE \"sprites.inc\"\n        INCLUDE \"cadre.inc\"\n        INCLUDE \"outils.inc\"\n")
+
+	pa, err := Ouvre(asmjeu)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Construit(pa, func(string) {}); err != nil {
+		t.Fatalf("construction asm : %v", err)
+	}
+	if !slices.ContainsFunc(motsBiblio("asm", pa.Bibliotheques[0]), func(m Mot) bool { return m.N == "cadre" }) {
+		t.Error("la routine « cadre » n'est pas proposée à l'autocomplétion")
+	}
+
+	// C : une fonction « deux » déclarée dans un .h, définie dans un .c
+	if _, err := cmoc(); err != nil {
+		t.Skip("compilateur C absent : partie C sautée")
+	}
+	ecrire(biblio, "util", "src", "util.h", "#include \"squale.h\"\noctet deux(octet n); /* double n */\n")
+	ecrire(biblio, "util", "src", "util.c", "#include \"util.h\"\noctet deux(octet n) { return n * 2; }\n")
+	cjeu := filepath.Join(racine, "cjeu")
+	ecrire(cjeu, "sqforge.toml", "nom = \"CJEU\"\nlangage = \"c\"\nsupports = [\"cartouche\"]\nbibliotheques = [\"util\"]\n")
+	ecrire(cjeu, "src", "main.c", "#include \"squale.h\"\n#include \"util.h\"\nint main(void) { prepare(); couleur(VERT); ecris(deux(40), 130, \"OK\"); for (;;) trame(); return 0; }\n")
+
+	pc, err := Ouvre(cjeu)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Construit(pc, func(string) {}); err != nil {
+		t.Fatalf("construction C : %v", err)
+	}
+	if !slices.ContainsFunc(motsBiblioC(pc.Bibliotheques[0]), func(m Mot) bool { return m.N == "deux" }) {
+		t.Error("la fonction « deux » n'est pas proposée à l'autocomplétion")
+	}
+}
+
 // TestBibliothequeIntrouvable : une bibliothèque déclarée mais absente est une faute claire.
 func TestBibliothequeIntrouvable(t *testing.T) {
 	racine := t.TempDir()

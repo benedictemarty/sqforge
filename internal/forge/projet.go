@@ -152,6 +152,31 @@ func (p *Projet) dessins(ext string) []string {
 	return r
 }
 
+// dossiersSrc rend les dossiers src/ du projet puis de ses bibliothèques : recherche d'INCLUDE
+// en assembleur, « -I » en C. Le projet passe en premier.
+func (p *Projet) dossiersSrc() []string {
+	r := []string{filepath.Join(p.Dossier, "src")}
+	for _, b := range p.Bibliotheques {
+		r = append(r, filepath.Join(b, "src"))
+	}
+	return r
+}
+
+// sourcesBiblioC rend les .c des bibliothèques, à compiler et lier avec le projet, triés.
+func (p *Projet) sourcesBiblioC() []string {
+	var r []string
+	for _, b := range p.Bibliotheques {
+		l, _ := os.ReadDir(filepath.Join(b, "src"))
+		for _, e := range l {
+			if strings.HasSuffix(e.Name(), ".c") {
+				r = append(r, filepath.Join(b, "src", e.Name()))
+			}
+		}
+	}
+	slices.Sort(r)
+	return r
+}
+
 func (p *Projet) build() string { return filepath.Join(p.Dossier, "build") }
 
 // Sortie rend le chemin du fichier d'un support.

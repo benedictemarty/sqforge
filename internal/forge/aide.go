@@ -278,6 +278,70 @@ func routinesAsm() []Mot {
 	return r
 }
 
+// motsBiblioAsm : routines et constantes des .inc d'une bibliothèque, pour l'autocomplétion.
+func motsBiblioAsm(lib string) []Mot {
+	var r []Mot
+	l, _ := filepath.Glob(filepath.Join(lib, "src", "*.inc"))
+	for _, f := range l {
+		t, nom := lisTout(f), path.Base(f)
+		for _, m := range reRoutineAsm.FindAllStringSubmatch(t, -1) {
+			if reInterne.MatchString(m[2]) {
+				continue
+			}
+			var d []string
+			for _, x := range lignes(m[1]) {
+				d = append(d, strings.Trim(x, "; "))
+			}
+			r = append(r, Mot{N: m[2], S: "routine", G: nom, D: strings.Join(d, " ")})
+		}
+		for _, m := range reConstante.FindAllStringSubmatch(t, -1) {
+			d := m[2]
+			if m[3] != "" {
+				d += " ; " + strings.TrimSpace(m[3])
+			}
+			r = append(r, Mot{N: m[1], S: "constante", G: nom, D: d})
+		}
+	}
+	return r
+}
+
+// motsBiblioC : fonctions et énumérations des .h d'une bibliothèque, pour l'autocomplétion.
+func motsBiblioC(lib string) []Mot {
+	var r []Mot
+	l, _ := filepath.Glob(filepath.Join(lib, "src", "*.h"))
+	for _, f := range l {
+		t := lisTout(f)
+		for _, m := range reFonctionC.FindAllStringSubmatch(t, -1) {
+			a := []string{}
+			for _, x := range strings.Split(m[3], ",") {
+				if g := strings.Fields(x); m[3] != "void" && len(g) > 0 {
+					a = append(a, strings.Trim(g[len(g)-1], "*"))
+				}
+			}
+			forme, _, _ := strings.Cut(m[0], ";")
+			r = append(r, Mot{N: m[2], S: "routine", G: forme, A: a, D: m[4]})
+		}
+		for _, m := range reEnumC.FindAllStringSubmatch(t, -1) {
+			for _, x := range strings.Split(m[1], ",") {
+				n, _, _ := strings.Cut(x, "=")
+				r = append(r, Mot{N: strings.TrimSpace(n), S: "constante"})
+			}
+		}
+	}
+	return r
+}
+
+// motsBiblio : mots des bibliothèques du projet que l'éditeur propose, selon le langage.
+func motsBiblio(langage, lib string) []Mot {
+	switch langage {
+	case "asm":
+		return motsBiblioAsm(lib)
+	case "c":
+		return motsBiblioC(lib)
+	}
+	return nil
+}
+
 // motsDuLangage rend ceux que l'éditeur propose.
 func motsDuLangage(langage string) []Mot {
 	switch langage {
