@@ -60,6 +60,7 @@ async function fichiers() {
 async function ouvre(f) {
   await enregistre();
   const t = await api(url(f));
+  Studio.ferme();
   E.fichier = f; E.passe = []; E.futur = []; E.mode = 'texte'; E.sprites = E.image = E.til = E.carte = null;
   try {
     if (f.endsWith('.spr')) { E.sprites = Dessin.litSprites(t); E.mode = 'sprites'; E.n = 0; }
@@ -72,12 +73,14 @@ async function ouvre(f) {
       if (s) throw new Error(`« ${s} » n'est pas une tuile de ${c.jeu}`);
       E.carte = c; E.mode = 'carte'; E.signe = E.jeux[c.jeu].tuiles[Math.min(1, E.jeux[c.jeu].tuiles.length - 1)].signe;
     }
+    if (/\.(mus|son)$/.test(f)) { Studio.ouvre(f.endsWith('.mus') ? 'musique' : 'sons', t); E.mode = 'studio'; }
     if (f.endsWith('.img')) { E.image = Dessin.litImage(t); E.mode = 'image'; }
   } catch (e) { E.mode = 'texte'; E.sprites = E.image = E.til = E.carte = null; journal(`${f} : ${e.message} ; ouvert comme un texte`, true); }
   for (const b of document.querySelectorAll('#fichiers [data-f]')) b.setAttribute('aria-current', b.dataset.f === f);
-  $('accueil').hidden = true; $('texte').hidden = E.mode !== 'texte'; $('dessin').hidden = E.mode === 'texte'; $('choix-sprite').hidden = !liste(); $('zone-glisse').hidden = E.mode !== 'sprites'; $('zone-genre').hidden = E.mode !== 'tuiles';
+  $('accueil').hidden = true; $('texte').hidden = E.mode !== 'texte'; $('dessin').hidden = ['texte', 'studio'].includes(E.mode); $('studio').hidden = E.mode !== 'studio'; $('choix-sprite').hidden = !liste(); $('zone-glisse').hidden = E.mode !== 'sprites'; $('zone-genre').hidden = E.mode !== 'tuiles';
   $('palette').hidden = E.mode === 'carte'; $('tuiles').hidden = $('zone-jeu').hidden = E.mode !== 'carte'; $('tourne').hidden = E.mode === 'carte'; $('quoi').textContent = E.mode === 'tuiles' ? 'Tuile' : 'Sprite';
   if (E.mode === 'texte') { $('code').value = t; $('code').scrollTop = 0; numeros(); }
+  else if (E.mode === 'studio') Studio.montre();
   else {
     if (E.mode === 'sprites' && !E.sprites.sprites.length) E.sprites.sprites.push({ nom: 'dessin', l: 16, h: 16, glisse: [], p: Dessin.vide(16, 16) });
     $('zoom').value = { image: 3, carte: 2 }[E.mode] || 20; if (E.mode === 'carte') faitTuiles(); montre();
@@ -87,7 +90,7 @@ async function ouvre(f) {
 async function enregistre() {
   if (!E.neuf || !E.fichier) return;
   if (E.mode === 'sprites') lisGlisse();
-  const t = E.mode === 'texte' ? $('code').value : { image: () => Dessin.ecritImage(E.image), sprites: () => Dessin.ecritSprites(E.sprites), tuiles: () => Dessin.ecritTuiles(E.til), carte: () => Dessin.ecritCarte(E.carte) }[E.mode]();
+  const t = E.mode === 'texte' ? $('code').value : { image: () => Dessin.ecritImage(E.image), sprites: () => Dessin.ecritSprites(E.sprites), tuiles: () => Dessin.ecritTuiles(E.til), carte: () => Dessin.ecritCarte(E.carte), studio: Studio.texte }[E.mode]();
   const f = E.fichier;
   marque(false);
   try { await api(url(f), { method: 'PUT', body: t }); } catch (e) { marque(true); throw e; }
@@ -313,9 +316,9 @@ function branche() {
   });
   $('ajouter').onclick = surete(async () => {
     if (!E.projet) throw new Error('aucun projet');
-    let f = await demande('Ajouter un fichier', 'Nom (.asm .inc .c .h .bas, .spr sprites, .img image, .til tuiles, .map carte) :');
+    let f = await demande('Ajouter un fichier', 'Nom (.asm .inc .c .h .bas, .spr sprites, .img image, .til tuiles, .map carte, .mus musique, .son bruitages) :');
     if (!f) return;
-    if (!f.includes('/')) f = (/\.(spr|img|til|map)$/.test(f) ? 'dessins/' : 'src/') + f;
+    if (!f.includes('/')) f = (/\.(spr|img|til|map|mus|son)$/.test(f) ? 'dessins/' : 'src/') + f;
     if ([...document.querySelectorAll('#fichiers [data-f]')].some(b => b.dataset.f === f)) throw new Error(`${f} existe déjà`);
     const nom = f.split('/').pop().replace(/\.\w+$/, '').replace(/\W/g, '_');
     let debut = null;
@@ -325,6 +328,8 @@ function branche() {
       if (!j) throw new Error('créer d\'abord des tuiles : un fichier .til');
       const n = 256 / j.cote; debut = `carte ${nom} ${j.jeu} ${n} ${n}\n${(j.tuiles[0].signe.repeat(n) + '\n').repeat(n)}`;
     }
+    if (f.endsWith('.mus')) debut = Son.ecritMusique({ nom, tempo: 6, reprise: 0, instruments: Son.INSTRUMENTS, pas: Array.from({ length: 64 }, () => [null, null, null]) });
+    if (f.endsWith('.son')) debut = Son.ecritEffets([{ nom, b: Son.MODELES.saut(() => .5) }]);
     const t = debut || (f.endsWith('.spr') ? `fond 7\nsprite ${nom} 16 16\n${('.'.repeat(16) + '\n').repeat(16)}` : f.endsWith('.img') ? `image ${nom} 128 128\n${('.'.repeat(128) + '\n').repeat(128)}` : '');
     await enregistre(); await api(url(f), { method: 'PUT', body: t }); await fichiers(); await ouvre(f);
   });
@@ -349,11 +354,12 @@ function branche() {
   $('code').onkeydown = e => { if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey) { e.preventDefault(); const a = $('code').selectionStart - ($('code').value.lastIndexOf('\n', $('code').selectionStart - 1) + 1); $('code').setRangeText(' '.repeat(8 - a % 8), $('code').selectionStart, $('code').selectionEnd, 'end'); marque(true); numeros(); } };
   addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || $('dialogue').open) return;
-    const k = e.key.toLowerCase(), b = { s: 'enregistrer', b: 'construire', enter: 'lancer' }[k] || (E.mode !== 'texte' && document.activeElement.tagName !== 'INPUT' && { z: 'defait', y: 'refait' }[k]);
+    const k = e.key.toLowerCase(), b = { s: 'enregistrer', b: 'construire', enter: 'lancer' }[k] || (E.mode !== 'texte' && document.activeElement.tagName !== 'INPUT' && { z: E.mode === 'studio' ? 's-defait' : 'defait', y: E.mode === 'studio' ? 's-refait' : 'refait' }[k]);
     if (b) { e.preventDefault(); $(b).click(); }
   });
   addEventListener('beforeunload', e => { if (E.neuf) e.preventDefault(); });
 }
+Studio.branche({ marque: () => marque(true), journal, surete });
 surete(async () => {
   const e = await api('etat');
   E.couleurs = e.couleurs; E.emulateur = e.emulateur; branche();

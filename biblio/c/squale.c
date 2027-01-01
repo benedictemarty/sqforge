@@ -1,13 +1,16 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 /* Appels de la bibliothèque en assembleur, placée par la forge ; les adresses A_... sont dans adresses.h, écrit à chaque construction. */
 /* gx, gy, r1, r2 et non x, y, a, b : dans « asm », ces derniers désignent les registres. */
+#define SANS_DESSINS                                          /* un dessin peut porter le nom d'un paramètre */
 #include "squale.h"
 #include "adresses.h"
 
 void prepare(void) { asm { jsr A_prepare } couleur(BLANC); }
 void efface(void) { asm { jsr A_efface } }
-void trame(void) { asm { jsr A_trame } }
-void silence(void) { asm { jsr A_silence } }
+void trame(void) { asm {
+        jsr A_trame
+        jsr A_joue } }
+void silence(void) { asm { jsr A_arrete } }
 void couleur(octet c) { asm {
         lda c
         ora #$40
@@ -124,6 +127,15 @@ void retrace(octet gx, octet gy, octet l, octet h) { asm {
         lda gx
         ldb gy
         jsr A_retrace } }
+void musique(const octet *air) { asm {
+        ldx air
+        jsr A_musique } }
+void bruitage(const octet *effet) { asm {
+        ldx effet
+        jsr A_bruitage } }
+void cadence(octet battements) { asm {
+        lda battements
+        sta A_cadence } }
 void note(mot periode, octet volume) { asm {
         ldx periode
         ldb volume

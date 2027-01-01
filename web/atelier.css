@@ -39,4 +39,11 @@ nav li button:first-child { flex: 1; overflow-wrap: anywhere; } nav li [aria-cur
 #journal { margin: 0; height: 130px; overflow: auto; padding: 8px 12px; background: var(--bloc); border-top: 1px solid var(--trait); font: 12px/17px ui-monospace, monospace; white-space: pre-wrap; }
 #journal.faute { color: #ff9b9b; }
 dialog { background: var(--bloc); color: inherit; border: 1px solid var(--trait); border-radius: 8px; } dialog label { display: block; margin: 8px 0; } dialog menu { display: flex; gap: 8px; justify-content: flex-end; padding: 0; } dialog h2 { margin: 0; font-size: 16px; }
+#studio { display: flex; flex-direction: column; gap: 8px; padding: 10px; min-height: 0; overflow: auto; }
+#s-zone { flex: 1 0 220px; min-height: 220px; overflow: auto; position: relative; background: #0b0e13; border: 1px solid var(--trait); }
+#s-etendue { position: absolute; left: 0; top: 0; pointer-events: none; } #s-notes { display: block; position: sticky; left: 0; top: 0; touch-action: none; }
+#s-info, #s-bpm { color: var(--pale); min-height: 1.45em; } #s-voies button { border-left-width: 5px; }
+.courbes { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; } .courbes.hautes { grid-template-columns: 1fr; flex: 1 1 0; grid-auto-rows: minmax(90px, 1fr); }
+.courbes figure { margin: 0; display: flex; flex-direction: column; min-width: 0; min-height: 0; } .courbes figcaption { color: var(--pale); font-size: 12px; }
+.courbes canvas { width: 100%; height: 76px; background: #0b0e13; border: 1px solid var(--trait); cursor: crosshair; touch-action: none; } .courbes.hautes canvas { flex: 1 1 0; height: 0; min-height: 70px; }
 @media (max-width: 1000px) { body { height: auto; } main { grid-template-columns: 1fr; } #centre { min-height: 60vh; } #emu { min-height: 420px; } nav { border: 0; } }

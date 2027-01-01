@@ -54,6 +54,53 @@
       <div id="toile"><canvas id="grille"></canvas></div>
       <div class="barre"><canvas id="apercu"></canvas><output id="info"></output></div>
     </div>
+    <div id="studio" hidden>
+      <div class="barre" role="toolbar" aria-label="Lecture">
+        <button id="s-joue" class="fort" title="Espace">Écouter</button>
+        <button id="s-defait" title="Ctrl+Z">Annuler</button><button id="s-refait" title="Ctrl+Y">Rétablir</button>
+        <label>Nom <input id="s-nom" size="10"></label>
+        <span class="barre" data-pour="musique">
+          <label title="Cinquantièmes de seconde par pas">Battements par pas <input id="s-tempo" type="number" min="1" max="255"></label><output id="s-bpm"></output>
+          <label>Pas <input id="s-long" type="number" min="1" max="2000"></label>
+          <label class="bouton">Importer un MIDI<input type="file" id="s-midi" accept=".mid,.midi,audio/midi"></label>
+        </span>
+        <button id="s-wav">Exporter en WAV</button>
+      </div>
+      <div class="barre" data-pour="musique" role="toolbar" aria-label="Édition">
+        <button data-vue="piano">Piano</button><button data-vue="grille">Grille</button>
+        <span class="sep"></span><span id="s-voies" class="barre"></span><span class="sep"></span>
+        <label>Gamme <select id="s-tonique" aria-label="Tonique"></select> <select id="s-gamme" aria-label="Gamme"></select></label>
+        <label>Octave <input id="s-octave" type="number" min="1" max="7" value="4"></label>
+        <label title="Pas avancés après chaque note tapée">Avance <input id="s-saut" type="number" min="0" max="16" value="1"></label>
+        <button id="s-saisie" title="Les notes du clavier s'écrivent au curseur, ou en mesure pendant la lecture">Saisie</button>
+        <button id="s-clavier" title="Jouer avec un clavier MIDI branché">Clavier MIDI</button>
+        <button id="s-reprise" title="L'air recommence du curseur quand il finit">Reprise au curseur</button>
+        <button id="s-boucle" title="La lecture tourne sur la sélection">Boucler la sélection</button>
+        <label>Zoom <input id="s-zoom" type="range" min="6" max="40" value="18"></label>
+      </div>
+      <div id="s-zone" data-pour="musique" tabindex="0" role="application" aria-label="Notes" aria-describedby="s-info"><div id="s-etendue"></div><canvas id="s-notes"></canvas></div>
+      <output id="s-info" aria-live="polite"></output>
+      <div class="barre" data-pour="musique" role="toolbar" aria-label="Instruments">
+        <label>Instrument <select id="s-ins"></select></label><label>Nom <input id="s-insnom" size="9"></label>
+        <select id="s-modele" aria-label="Ajouter un instrument"></select><button id="s-insdouble">Dupliquer</button><button id="s-insote">Retirer</button>
+        <label title="0 : aucun ; 1, aigu, à 31, grave">Bruit <input id="s-bruit" type="number" min="0" max="31"></label>
+        <label><input id="s-seul" type="checkbox"> sans la note</label>
+        <button id="s-donne" title="Les notes choisies prennent cet instrument">Donner à la sélection</button>
+      </div>
+      <div class="courbes" data-pour="musique">
+        <figure><figcaption>Volume, un battement par barre</figcaption><canvas id="s-volume" tabindex="0"></canvas></figure>
+        <figure><figcaption>Arpège, en demi-tons</figcaption><canvas id="s-arpege" tabindex="0"></canvas></figure>
+      </div>
+      <div class="barre" data-pour="sons" role="toolbar" aria-label="Bruitages">
+        <label>Bruitage <select id="s-effet"></select></label><button id="s-eneuf">Nouveau</button><button id="s-edouble">Dupliquer</button><button id="s-eote">Retirer</button>
+        <span class="sep"></span><span id="s-tirages" class="barre"></span><button id="s-varie">Varier</button>
+      </div>
+      <div class="courbes hautes" data-pour="sons">
+        <figure><figcaption>Hauteur ; tout en bas : pas de note</figcaption><canvas id="s-hauteur" tabindex="0"></canvas></figure>
+        <figure><figcaption>Volume</figcaption><canvas id="s-evolume" tabindex="0"></canvas></figure>
+        <figure><figcaption>Bruit ; tout en bas : aucun ; en haut : grave</figcaption><canvas id="s-ebruit" tabindex="0"></canvas></figure>
+      </div>
+    </div>
   </section>
   <aside id="machine">
     <iframe id="emu" title="Émulateur Phosquale" allow="autoplay; gamepad"></iframe>
@@ -65,6 +112,8 @@
 <label id="d-choix">Langage <select id="d-langage"><option value="asm">Assembleur</option><option value="c">C</option><option value="basic">BASIC</option></select></label>
 <menu><button value="non" formnovalidate>Annuler</button><button value="oui" class="fort">Valider</button></menu></form></dialog>
 <script src="dessin.js"></script>
+<script src="son.js"></script>
+<script src="studio.js"></script>
 <script src="atelier.js"></script>
 </body>
 </html>

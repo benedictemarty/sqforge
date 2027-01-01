@@ -8,9 +8,10 @@ LIGNE = 238                                                   # le tampon de sai
 POSX = 0xE5F0                                                 # puis y, largeur ou tuile, hauteur ; voir biblio/basic/pont.inc
 
 # raccourcis : arguments, sorte de dessin, premier numéro de USR
-DESSINS = {'SPRITE': ('nom,x,y', 'sprite', 0), 'EFFACE': ('nom,x,y', 'sprite', 100), 'IMAGE': ('nom,x,y', 'image', 300), 'CARTE': ('nom,x,y', 'carte', 400)}
+DESSINS = {'SPRITE': ('nom,x,y', 'sprite', 0), 'EFFACE': ('nom,x,y', 'sprite', 100), 'IMAGE': ('nom,x,y', 'image', 300), 'CARTE': ('nom,x,y', 'carte', 400),
+           'MUSIQUE': ('nom', 'musique', 500), 'BRUITAGE': ('nom', 'effet', 600)}
 DECOR = {'GENRE': ('variable,x,y', 202), 'TUILE': ('variable,x,y', 203), 'RETRACE': ('x,y,largeur,hauteur', 204), 'VUE': ('colonne,ligne', 205),
-         'POSE': ('tuile,colonne,ligne', 206)}
+         'POSE': ('tuile,colonne,ligne', 206), 'SILENCE': ('', 207), 'CADENCE': ('battements', 208)}
 
 
 def _arguments(s, i):
@@ -31,7 +32,7 @@ def _arguments(s, i):
     return args + [mot.strip()] if mot.strip() or args else [], i
 
 
-def traduit(texte, sprites, images, nom='main.bas', cartes=(), tuiles=None):
+def traduit(texte, sprites, images, nom='main.bas', cartes=(), tuiles=None, musiques=(), effets=()):
     """Rend [(ligne du source, texte BASIC)], trié par numéro, avec les raccourcis remplacés."""
     r, numero = {}, 0
     for n, s in enumerate(texte.splitlines(), 1):
@@ -70,10 +71,10 @@ def traduit(texte, sprites, images, nom='main.bas', cartes=(), tuiles=None):
             elif mot in DESSINS or mot in DECOR:
                 a, i = _arguments(s, i)
                 modele = DESSINS[mot][0] if mot in DESSINS else DECOR[mot][0]
-                if len(a) != modele.count(',') + 1 or not all(a):
-                    faute(f'#{mot} {modele} attendu')
+                if len(a) != (modele.count(',') + 1 if modele else 0) or not all(a):
+                    faute(f'#{mot} {modele}'.strip() + ' attendu')
                 if mot in DESSINS:
-                    liste, base = {'sprite': sprites, 'image': images, 'carte': cartes}[DESSINS[mot][1]], DESSINS[mot][2]
+                    liste, base = {'sprite': sprites, 'image': images, 'carte': cartes, 'musique': musiques, 'effet': effets}[DESSINS[mot][1]], DESSINS[mot][2]
                     if a[0] not in liste:
                         faute(f'#{mot} : dessin « {a[0]} » inconnu ; connus : ' + (', '.join(liste) or 'aucun'))
                     a, numero_usr, rend = a[1:], base + list(liste).index(a[0]), 'ZZ'

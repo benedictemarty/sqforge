@@ -126,6 +126,8 @@ class Dessins:
     sprites: list = field(default_factory=list)
     images: list = field(default_factory=list)
     cartes: list = field(default_factory=list)
+    musiques: list = field(default_factory=list)
+    effets: list = field(default_factory=list)
     tuiles: dict = field(default_factory=dict)                # JEU_TUILE : numéro
     noms: list = field(default_factory=list)                  # adresses utiles au C
 
@@ -183,8 +185,18 @@ def prepare(projet, dossier):
         nom, jeu, l, h, o = lit_carte(f, jeux)
         d.source += f'{nom}\n        FCB {l},{h}\n        FDB {jeu}\n' + fcb(o)
         d.cartes.append(nom)
-    d.noms += d.images + d.cartes
-    tous = d.sprites + d.images + d.cartes + list(jeux) + list(d.tuiles)
+    from .musique import lit_bruitages, lit_musique
+    for f in projet.dessins('.mus'):
+        nom, s = lit_musique(f)
+        d.source += s
+        d.musiques.append(nom)
+    for f in projet.dessins('.son'):
+        for nom, s in lit_bruitages(f):
+            d.source += s
+            d.effets.append(nom)
+    adresses = d.images + d.cartes + d.musiques + d.effets
+    d.noms += adresses
+    tous = d.sprites + adresses + list(jeux) + list(d.tuiles)
     if double := {n for n in tous if tous.count(n) > 1}:
         raise Erreur('dessins : nom employé deux fois : ' + ', '.join(sorted(double)))
     if pris := reserves().intersection(tous):

@@ -43,7 +43,7 @@ static void change_vue(octet colonne, octet x)
 }
 static void partie(void)
 {
-    octet t, g, x, y, bip = 0;
+    octet t, g, x, y;
     memcpy(copie, niveau, sizeof(copie));
     efface();
     couleur(JAUNE);
@@ -53,6 +53,7 @@ static void partie(void)
     montre_carte(0, HAUT, copie);
     mx = 18; my = HAUT - 18;
     sprite(mx, my, mineur);
+    musique(galerie);
     for (;;) {
         trame();
         t = touches();
@@ -72,10 +73,9 @@ static void partie(void)
             sprite(mx, my, mineur);
             ++gemmes;
             compte();
-            bip = 8;
+            bruitage(tinte);
         }
         if (g == SORTIE && gemmes == GEMMES) break;
-        if (bip) note(40 + bip * 10, --bip ? 12 : 0);
     }
     silence();
 }
@@ -95,6 +95,7 @@ int main(void)
         efface();
         couleur(VERT);
         ecris(104, 130, "GAGNE !!");
+        bruitage(gagne);
         while (touches()) trame();
         while (!(touches() & T_TIR)) trame();
         while (touches()) trame();

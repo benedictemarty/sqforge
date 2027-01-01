@@ -55,6 +55,41 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     await p.fill('#largeur', '60'); await p.click('#tailler');
     a.ok(await p.evaluate(() => { const t = document.getElementById('toile'), r = x => x.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r(t).right <= r(document.getElementById('machine')).left; }));
     await p.click('#defait'); await p.click('#enregistrer'); await p.waitForFunction(() => !document.getElementById('enregistrer').textContent.includes('•'));
+    /* musique : poser, étirer, déplacer, effacer au piano ; grille ; sélection ; instruments ; lecture */
+    await ajoute('air.mus');
+    const pas = () => p.evaluate(() => Studio.etat.air.pas.flatMap((q, k) => q.flatMap((c, v) => c ? [`${k}/${v} ${Son.ecritCase(c)}`] : []))), tient = async (...l) => a.deepEqual(await pas(), l);
+    const oz = async (k, n) => p.evaluate(([k, n]) => { const r = document.getElementById('s-notes').getBoundingClientRect(), z = document.getElementById('s-zone'); return [r.left + 54 + (k + .5) * 18 - z.scrollLeft, r.top + 28 + (95 - n + .5) * 14 - z.scrollTop]; }, [k, n]);
+    const tire = async (x, y, o = {}) => { await p.mouse.move(...x); await p.mouse.down(o); await p.mouse.move((x[0] + y[0]) / 2, (x[1] + y[1]) / 2); await p.mouse.move(...y); await p.mouse.up(o); };
+    await p.mouse.click(...await oz(0, 40)); await tient('0/0 E-4P', '2/0 ====');
+    await tire(await oz(4, 43), await oz(7, 43)); await tient('0/0 E-4P', '2/0 ====', '4/0 G-4P', '8/0 ====');
+    await tire(await oz(5, 43), await oz(6, 45)); await tient('0/0 E-4P', '2/0 ====', '5/0 A-4P', '9/0 ====');
+    const bord = await oz(8, 45); await tire([bord[0] + 7, bord[1]], [bord[0] + 7 + 36, bord[1]]); await tient('0/0 E-4P', '2/0 ====', '5/0 A-4P', '11/0 ====');
+    await p.click('#s-defait'); await p.click('#s-defait'); await p.click('#s-refait'); await tient('0/0 E-4P', '2/0 ====', '5/0 A-4P', '9/0 ====');
+    await p.mouse.click(...await oz(0, 40), { button: 'right' }); await tient('5/0 A-4P', '9/0 ====');
+    await p.keyboard.down('Shift'); await tire(await oz(5, 50), await oz(9, 50)); await p.keyboard.up('Shift');
+    await p.keyboard.press('ArrowUp'); await p.keyboard.press('Shift+ArrowDown'); await tient('5/0 A#3P', '9/0 ====');
+    await p.keyboard.press('Control+d'); await tient('5/0 A#3P', '9/0 ====', '10/0 A#3P', '14/0 ====');
+    await p.click('[data-vue=grille]'); await p.keyboard.press('Home'); await p.keyboard.press('ArrowRight'); await p.keyboard.press('KeyZ'); await p.keyboard.press('KeyW'); await p.keyboard.press('Digit1');
+    await tient('0/1 C-4P', '1/1 D-5P', '2/1 ====', '5/0 A#3P', '9/0 ====', '10/0 A#3P', '14/0 ====');
+    await p.selectOption('#s-modele', 'Accord mineur'); await p.keyboard.press('Escape');
+    const vol = await p.locator('#s-volume').boundingBox(); await tire([vol.x + 2, vol.y + vol.height - 1], [vol.x + 60, vol.y + 2]);
+    const neuf = await p.evaluate(() => Studio.etat.air.instruments.at(-1)); a.equal(neuf.signe, 'M'); a.deepEqual(neuf.arpege, [0, 3, 7]); a.equal(neuf.volumes[0], 0); a.ok(neuf.volumes.includes(15));
+    await p.click('#s-joue'); await p.waitForFunction(() => Studio.etat.place > 3); await p.click('#s-joue'); await p.waitForFunction(() => Studio.etat.place < 0 && !Studio.etat.joue);
+    /* un vrai fichier MIDI : do-mi-sol ensemble, puis un do grave, 120 à la noire */
+    const mid = [0x4D, 0x54, 0x68, 0x64, 0, 0, 0, 6, 0, 0, 0, 1, 0, 96, 0x4D, 0x54, 0x72, 0x6B, 0, 0, 0, 40, 0, 0xFF, 0x51, 3, 7, 0xA1, 0x20, 0, 0x90, 60, 99, 0, 64, 99, 0, 67, 99, 96, 60, 0, 0, 64, 0, 0, 67, 0, 0, 0x90, 36, 99, 48, 0x80, 36, 0, 0, 0xFF, 0x2F, 0];
+    await p.click('[data-vue=piano]'); const avant = await pas(); await p.setInputFiles('#s-midi', { name: 'a.mid', mimeType: 'audio/midi', buffer: Buffer.from(mid) }); await journal('a.mid : 6 pas');
+    await tient('0/0 G-4P', '0/1 C-4B', '0/2 E-4P', '4/0 ====', '4/1 C-2B', '4/2 ====');
+    await p.click('#s-defait'); await tient(...avant);
+    const [wav] = await Promise.all([p.waitForEvent('download'), p.click('#s-wav')]); const w = fs.readFileSync(await wav.path()); a.equal(wav.suggestedFilename(), 'air.wav'); a.equal(w.readUInt32LE(24), 44100); a.equal(w.length, 44 + 2 * 882 * 64 * 6);
+    a.ok(w.subarray(44).some(x => x)); await p.click('#enregistrer'); await p.waitForFunction(() => !document.getElementById('enregistrer').textContent.includes('•'));
+    a.match(lit('dessins/air.mus'), /^musique air 6\n[^]*reprise\n\.\.\.\. C-4P \.\.\.\.\n/);
+    /* bruitages : tirer, dessiner, annuler */
+    await ajoute('bruits.son'); await p.click('[data-tirage=explosion]'); a.ok(await p.evaluate(() => Studio.etat.effets[0].b.length >= 22 && Studio.etat.effets[0].b[0][2] > 0));
+    const hau = await p.locator('#s-hauteur').boundingBox(); await tire([hau.x + 3, hau.y + 3], [hau.x + 100, hau.y + 30]); a.ok(await p.evaluate(() => Studio.etat.effets[0].b[0][0] > 0));
+    await p.click('#s-defait'); a.equal(await p.evaluate(() => Studio.etat.effets[0].b[0][0]), 0); await p.click('#s-eneuf'); await p.click('#s-varie');
+    if (process.env.CAPTURE) await p.screenshot({ path: process.env.CAPTURE.replace('.png', '-son.png') });
+    await p.click('#enregistrer'); await p.waitForFunction(() => !document.getElementById('enregistrer').textContent.includes('•')); a.match(lit('dessins/bruits.son'), /^effet bruits\n[^]*\neffet effet\n/);
+    fs.writeFileSync(path.join(d, 'DEMO/src/main.bas'), lit('src/main.bas').replace('30 X=', '27 #MUSIQUE air:#BRUITAGE bruits\n30 X='));
     /* construire et lancer dans l'émulateur */
     await p.click('#lancer'); await journal('disquette :');
     const etat = await (await p.request.get(url + 'api/etat')).json();

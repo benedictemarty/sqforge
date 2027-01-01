@@ -68,7 +68,7 @@ def fait_c(p, tmp):
     noms = set(d.noms)
     lettres(tmp)
     base, biblio, sym = en_haut('        INCLUDE "adresses.inc"\n        ORG @BASE@\n' + d.source + ''.join(
-        f'        INCLUDE "{n}.inc"\n' for n in ('petit', 'image', 'decor', 'sprites', 'outils')), tmp, 'biblio', HAUT)
+        f'        INCLUDE "{n}.inc"\n' for n in ('petit', 'image', 'decor', 'musique', 'sprites', 'outils')), tmp, 'biblio', HAUT)
     (tmp / 'dessins.h').write_text(''.join(
         f'#define {n} {sym[n]}\n' if re.search(r'_[lh]$', n) else f'#define {n} ((octet *)0x{sym[n]:04X})\n'
         for n in d.noms if n in sym) + ''.join(f'#define {n} {v}\n' for n, v in d.tuiles.items()), encoding='utf-8')
@@ -86,13 +86,13 @@ def fait_basic(p, tmp):
     sprites, images = d.sprites, d.images
     if len(sprites) > 100:
         raise Erreur('BASIC : cent sprites au plus')
-    if len(images) > 100:
-        raise Erreur('BASIC : cent images au plus')
+    if max(map(len, (images, d.cartes, d.musiques, d.effets))) > 100:
+        raise Erreur('BASIC : cent images, cartes, musiques et bruitages au plus, de chaque')
     try:
         texte = p.sources[0].read_text(encoding='utf-8')
     except UnicodeDecodeError:
         raise Erreur(f'src/{p.sources[0].name} : fichier illisible, UTF-8 attendu') from None
-    lignes = basic.traduit(texte, sprites, images, p.sources[0].name, d.cartes, d.tuiles)
+    lignes = basic.traduit(texte, sprites, images, p.sources[0].name, d.cartes, d.tuiles, d.musiques, d.effets)
     basic.verifie(lignes, p.sources[0].name)
     (tmp / 'programme.bas').write_text(''.join(t + '\n' for _, t in lignes), encoding='ascii')
     sq = {n: int(v, 16) for n, v in re.findall(r'^(\w+) EQU \$(\w+)', (BIBLIO / 'basic/sqlbasic.sym').read_text(), re.M)}
@@ -104,11 +104,11 @@ def fait_basic(p, tmp):
     frappe = ''.join(t + '\r' for _, t in lignes).encode('ascii') + b'RUN\r'
     base, haut, sym = en_haut(
         '        INCLUDE "adresses.inc"\n'
-        f'HKEY    EQU ${sq["hkey"]:04X}\nHPUTC   EQU ${sq["hputc"]:04X}\nNSPR    EQU {len(sprites)}\nNIMG    EQU {len(images)}\nNCAR    EQU {len(d.cartes)}\n'
+        f'HKEY    EQU ${sq["hkey"]:04X}\nHPUTC   EQU ${sq["hputc"]:04X}\nNSPR    EQU {len(sprites)}\nNIMG    EQU {len(images)}\nNCAR    EQU {len(d.cartes)}\nNMUS    EQU {len(d.musiques)}\nNBRU    EQU {len(d.effets)}\n'
         '        ORG @BASE@\n        INCLUDE "pont.inc"\n'
         f'avant_k\n{dessin.fcb(b[k:k + 3])}avant_p\n{dessin.fcb(b[e:e + 3])}'
-        + table('T_SPR', sprites) + table('T_EFF', sprites, '_e') + table('T_IMG', images) + table('T_CAR', d.cartes) + d.source
-        + 'texte\n' + dessin.fcb(frappe) + 'textef\n        INCLUDE "image.inc"\n        INCLUDE "decor.inc"\n        INCLUDE "sprites.inc"\n        INCLUDE "outils.inc"\n',
+        + table('T_SPR', sprites) + table('T_EFF', sprites, '_e') + table('T_IMG', images) + table('T_CAR', d.cartes) + table('T_MUS', d.musiques) + table('T_BRU', d.effets) + d.source
+        + 'texte\n' + dessin.fcb(frappe) + 'textef\n        INCLUDE "image.inc"\n        INCLUDE "decor.inc"\n        INCLUDE "musique.inc"\n        INCLUDE "sprites.inc"\n        INCLUDE "outils.inc"\n',
         tmp, 'pont', basic.POSX, dossiers=[BIBLIO / 'basic'])
     if PASSAGE + len(haut) > HAUT:
         raise Erreur(f'programme et dessins trop gros : {len(haut)} octets, {HAUT - PASSAGE} au plus')

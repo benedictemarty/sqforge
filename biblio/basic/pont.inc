@@ -35,7 +35,8 @@ cro_f   LDX lu
 lu      FDB texte
 
 ; USR(n) : 0 à 99, sprite n en POSX, POSY ; 100 à 199, son effacement ; 200, attend l'image suivante ; 201, touches ;
-; 202, genre de la tuile sous un point ; 203, son numéro ; 204, retrace le décor ; 205, déplace la vue ; 206, pose une tuile ; 300 et plus, image ; 400 et plus, carte
+; 202, genre de la tuile sous un point ; 203, son numéro ; 204, retrace le décor ; 205, déplace la vue ; 206, pose une tuile ;
+; 207, arrête le son ; 208, cadence ; 300 et plus, image ; 400, carte ; 500, musique ; 600, bruitage
 pont    PSHS X,Y,U
         LDX CSIZE               ; la taille des caractères et le trait appartiennent au moniteur
         PSHS X
@@ -58,7 +59,7 @@ pont    PSHS X,Y,U
         LDX #T_EFF
 pon_s   CMPB #NSPR
         LBHS pon_0
-        LBSR pon_a
+        JSR pon_a
         JSR sprite
         LBRA pon_0
 pon_d   STB pon_q               ; décor
@@ -70,7 +71,7 @@ pon_d   STB pon_q               ; décor
         LDA POSX
         LDX #T_DEC
 pon_e   LDB ,X+                 ; cherche le numéro, puis va à son sous-programme
-        BEQ pon_0
+        LBEQ pon_0
         CMPB pon_q
         BEQ pon_j
         LEAX 2,X
@@ -80,14 +81,14 @@ pon_j   LDB POSY
         TFR D,X                 ; réponse de tuile_en : numéro, genre
         LDB pon_q
         CMPB #203
-        BHI pon_0
+        LBHI pon_0
         BEQ pon_g
         TFR X,D                 ; 202 : le genre est déjà dans B
         BRA pon_h
 pon_g   TFR X,D
         TFR A,B
 pon_h   CLRA
-        BRA pon_f
+        LBRA pon_f
 T_DEC   FCB 202
         FDB tuile_en
         FCB 203
@@ -98,25 +99,50 @@ T_DEC   FCB 202
         FDB vue_carte
         FCB 206
         FDB pose_tuile
+        FCB 207
+        FDB arrete
+        FCB 208
+        FDB pon_k
         FCB 0
 pon_q   RMB 1
+pon_k   STA cadence
+        RTS
 pon_i   CMPD #400
         BHS pon_m
         SUBD #300
         CMPD #NIMG
-        BHS pon_0
+        LBHS pon_0
         LDX #T_IMG
-        BSR pon_a
+        JSR pon_a
         JSR image
-        BRA pon_0
-pon_m   SUBD #400
+        LBRA pon_0
+pon_m   CMPD #500
+        BHS pon_u
+        SUBD #400
         CMPD #NCAR
-        BHS pon_0
+        LBHS pon_0
         LDX #T_CAR
-        BSR pon_a
+        JSR pon_a
         JSR montre_carte
-        BRA pon_0
+        LBRA pon_0
+pon_u   CMPD #600
+        BHS pon_b
+        SUBD #500
+        CMPD #NMUS
+        LBHS pon_0
+        LDX #T_MUS
+        JSR pon_a
+        JSR musique
+        LBRA pon_0
+pon_b   SUBD #600
+        CMPD #NBRU
+        LBHS pon_0
+        LDX #T_BRU
+        JSR pon_a
+        JSR bruitage
+        LBRA pon_0
 pon_t   JSR trame
+        JSR joue
         BRA pon_0
 pon_c   LDA CLAVA
         PSHS A

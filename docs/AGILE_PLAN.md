@@ -21,11 +21,18 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 | 2.1b Je dessine tuiles et cartes dans l'atelier | `test_dessin.js`, `test_atelier.js` |
 | 2.1c J'ai un exemple complet à imiter | `exemples/mine`, `test_decor` |
 
+## Itération 3, version 0.3.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.2a Mon jeu a une musique à trois voies et des bruitages, dans les trois langages | `test_musique` |
+| 2.2b Je compose au piano ou à la grille, et j'entends ce que jouera le Squale | `test_son.js`, `test_atelier.js`, `test_musique` |
+| 2.2c J'importe un MIDI, j'exporte un WAV | `test_son.js`, `test_atelier.js` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |
 |---|---|
-| 2.2 Musique à trois voies et éditeur de sons | la bibliothèque ne joue qu'une note à la fois |
 | 2.3 BASIC embarqué déjà traduit | démarrage plus rapide, mémoire du texte rendue |
 | 2.4 Fichiers de données sur la disquette | scores, niveaux |
 | 2.5 Débogueur de Phosquale depuis l'atelier | points d'arrêt par étiquette |

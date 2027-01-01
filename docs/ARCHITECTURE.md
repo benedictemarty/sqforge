@@ -24,6 +24,8 @@ source + dessins --> Programme (morceaux de mémoire, lancement) --> cartouche .
 
 **Décors.** Une carte est une suite de numéros de tuiles, modifiable en mémoire. Chaque tuile a deux listes de traits, dessin et effacement, faites par `outils/sprites.c` : `vue_carte` et `pose_tuile` effacent l'ancienne puis tracent la nouvelle, et seulement si elles diffèrent. Le côté est une puissance de deux, pour diviser par décalages.
 
+**Son.** Aucune source d'interruption régulière n'est câblée pour la musique : elle avance dans `trame`. Le joueur existe deux fois, en 6809 (`biblio/asm/musique.inc`) et en JavaScript (`web/son.js`, qui tourne dans un AudioWorklet). `test_musique` compare leurs onze registres, battement par battement, sur des airs et des bruitages tirés au hasard : changer l'un oblige à changer l'autre. Dans `web/studio.js`, le piano et la grille sont deux vues du même air ; l'annulation garde le texte du fichier.
+
 **BASIC.** L'image de SQLBasic est modifiée en trois endroits, trouvés par sa table de symboles :
 - `hinit` : le haut de la mémoire descend sous le bloc du texte et des dessins ;
 - `hkey` : va à `crochet`, qui rend les caractères du texte puis `RUN` ;

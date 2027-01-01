@@ -11,11 +11,13 @@ part biblio $P tests/test_biblio.py
 part decor-hasard1 $P tests/test_decor.py -k "hasard and (0 or 1 or 2 or 3)"
 part decor-hasard2 $P tests/test_decor.py -k "hasard and not (0 or 1 or 2 or 3)"
 part decor-jeu $P tests/test_decor.py -k "not hasard"
+part musique $P tests/test_musique.py
 part fautes $P tests/test_chaine.py -k fautes
 part chaine-asm $P tests/test_chaine.py -k "(support or saine) and asm"
 part chaine-basic $P tests/test_chaine.py -k "(support or saine) and basic"
 part chaine-c $P tests/test_chaine.py -k "(support or saine) and not asm and not basic"
 part dessin node --test tests/test_dessin.js
+part son node --test tests/test_son.js
 part atelier node tests/test_atelier.js
 wait
 r=0

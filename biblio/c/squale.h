@@ -15,7 +15,7 @@ enum { T_GAUCHE = 1, T_DROITE = 2, T_TIR = 4, T_HAUT = 8, T_BAS = 16 };
 
 void prepare(void);                                           /* écran noir, clavier et son prêts : à appeler en premier */
 void efface(void);
-void trame(void);                                             /* attend l'image suivante, 50 fois par seconde */
+void trame(void);                                             /* attend l'image suivante, 50 fois par seconde, et fait avancer la musique */
 octet touches(void);                                          /* somme de T_GAUCHE... ; flèches et espace, ou manette 1 */
 void couleur(octet c);                                        /* pour tous les tracés qui suivent, sauf sprites et images */
 
@@ -41,9 +41,14 @@ void pose_tuile(octet colonne, octet ligne_, octet numero);   /* change la carte
 void retrace(octet x, octet y, octet l, octet h);             /* remet le décor sous un sprite effacé */
 #define TAILLE_CARTE(c) (4 + (mot)(c)[0] * (c)[1])            /* octets, pour en garder une copie */
 
+void musique(const octet *air);                               /* dessins/x.mus ; avance à chaque trame() */
+void bruitage(const octet *effet);                            /* dessins/x.son ; prend la troisième voie, puis la rend */
+void cadence(octet battements);                               /* battements par trame() : 2 si la boucle dure deux images... */
 void note(mot periode, octet volume);                         /* période : 109375 / fréquence ; volume 0 à 15 */
 void son(octet registre, octet valeur);                       /* AY-3-8910 */
-void silence(void);
+void silence(void);                                           /* arrête aussi musique et bruitage */
 
+#ifndef SANS_DESSINS
 #include "dessins.h"
+#endif
 #endif

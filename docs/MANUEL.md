@@ -8,6 +8,7 @@ JEU/
   src/main.asm | main.c | main.bas
   dessins/*.spr  sprites      dessins/*.img  images
                  dessins/*.til  tuiles       dessins/*.map  cartes
+                 dessins/*.mus  musiques     dessins/*.son  bruitages
   build/         résultat
 ```
 
@@ -90,6 +91,64 @@ En BASIC, `G` et `N` sont des variables à vous, où la réponse est rangée.
 - **Recommencer un niveau** : `pose_tuile` modifie la carte elle-même. En C, jouer sur une copie, comme `exemples/mine` ; sa taille est `TAILLE_CARTE(niveau)`.
 - **Pas de défilement au point près** : la puce du Squale ne sait pas déplacer l'image. Dans `exemples/mine`, sous l'émulateur, tracer 16 x 14 tuiles prend 0,29 seconde, et passer d'un écran à l'autre 0,25 seconde.
 
+## Musique et bruitages
+
+Le circuit de son a trois voies. Une **musique** (`.mus`) les occupe toutes ; un **bruitage** (`.son`) prend la troisième le temps de sonner, puis la rend. Mettre le chant et la basse dans les voies 1 et 2, la batterie ou l'accompagnement dans la 3.
+
+| C | Assembleur (`musique.inc`) | BASIC | Effet |
+|---|---|---|---|
+| `musique(air)` | `musique` : X | `#MUSIQUE air` | lance l'air depuis le début |
+| `bruitage(saut)` | `bruitage` : X | `#BRUITAGE saut` | lance le bruitage |
+| `trame()` | `trame` puis `joue` | `#TRAME` | attend l'image suivante et avance la musique d'un cinquantième de seconde |
+| `cadence(2)` | `cadence` : variable | `#CADENCE 2` | deux battements par `trame` : pour une boucle qui dure deux images |
+| `silence()` | `arrete` | `#SILENCE` | arrête tout |
+
+- **La musique n'avance que dans `trame`.** Un tracé long, comme un changement d'écran, la suspend. Le Squale n'offre pas d'horloge pour la jouer toute seule.
+- **Coût** : environ 2 100 cycles par image dans le pire cas mesuré, soit 12 % du temps. Sans musique ni bruitage, presque rien.
+- `note` et `son` restent utilisables quand rien d'autre ne joue.
+
+### L'éditeur de musique
+
+*Ajouter un fichier* `theme.mus`. L'écoute imite le circuit du Squale et suit les mêmes règles que le joueur de la machine : mêmes instruments, mêmes arpèges, mêmes coupures.
+
+**Piano** : cliquer pour poser une note, tirer pour l'allonger ; tirer une note pour la déplacer, son bord droit pour l'étirer ; bouton droit pour l'effacer. Les notes des autres voies restent visibles en transparence, et un clic dessus change de voie. Choisir une gamme ramène les notes posées dans cette gamme.
+
+**Grille** : une ligne par pas, une colonne par voie, et tout au clavier.
+
+| Touches | Effet |
+|---|---|
+| Espace ; Échap | écouter depuis le curseur, arrêter ; lâcher la sélection |
+| rangées W S X D C… et A É Z " E… (clavier AZERTY) | deux octaves de piano, à partir de « Octave » |
+| & (touche 1) | coupure : la voie se tait |
+| Maj + tirer, Maj + flèches, ou tirer sur la règle | choisir des pas ; la règle prend les trois voies |
+| ↑ ↓ sur une sélection, avec Maj | transposer d'un demi-ton, d'une octave |
+| Ctrl+C, X, V, D, A | copier, couper, coller, répéter à la suite, tout choisir |
+| Suppr ; Ctrl+Z, Ctrl+Y | effacer ; annuler, rétablir |
+
+- **Saisie** : allumée, les notes du clavier s'écrivent au curseur ; pendant la lecture, elles s'écrivent en mesure. Un clavier MIDI branché fait de même.
+- **Instruments** : dessiner à la souris le volume, battement par battement, et l'arpège, qui fait entendre un accord sur une seule voie. Bouton droit : couper la courbe ici. Le bruit sert aux percussions ; les trois voies partagent le même réglage de bruit.
+- **Reprise au curseur** : l'air y recommence sans fin. Sans reprise, il s'arrête.
+- **Importer un MIDI** : trois voix au plus par pas, sur une grille de quatre pas par noire ; la plus aiguë en voie 1, la plus grave en voie 2. Le journal compte les notes laissées. L'import remplace l'air ; Ctrl+Z le rend.
+
+### L'éditeur de bruitages
+
+*Ajouter un fichier* `bruits.son` ; un fichier en contient plusieurs. Tirer un modèle (saut, tir, explosion, pièce…), le varier, puis retoucher à la souris la hauteur, le volume et le bruit.
+
+### Les fichiers
+
+```
+musique theme 6                       effet saut
+instrument P piano FEDCBA98           400 13
+instrument T caisse DA740 bruit 9 seul    360 12
+instrument M mineur C arpege 0 3 7    320 11 9
+reprise
+A-4P A-2M C-3T
+.... .... ....
+==== .... C-3T
+```
+
+Musique : nom et battements par pas ; instruments (signe, nom, volumes en hexadécimal) ; puis un pas par ligne : note, octave, instrument ; `....` rien, `====` coupure. Bruitage : par battement, période (fréquence = 109 375 / période ; 0 : pas de note), volume, bruit. Les commentaires après `;` sont lus, mais les éditeurs ne les gardent pas.
+
 ## Assembleur
 
 Modèle dans `modeles/asm`. Syntaxe : `NOM EQU`, `ORG`, `FCB`, `FDB`, `FCC "texte",0`, `RMB`, `INCLUDE` ; `$hex`, `%binaire`, `'c` ; une étiquette qui commence par un point est locale ; commentaires après `;`.
@@ -102,6 +161,7 @@ Commencer par `INCLUDE "depart.inc"`, qui va à l'étiquette `debut`. Finir par 
 | `petit.inc` | `petit` : lettres de 3 x 5, 64 par ligne |
 | `image.inc` | `image` |
 | `decor.inc` | décors, avant `sprites.inc` |
+| `musique.inc` | musique et bruitages, avant `outils.inc` |
 | `sprites.inc` | `sprite`, `motif`, `disque`, `polygon`, `prend`, `pose`, `copie`, `touche` |
 | `outils.inc` | `prepare`, `efface`, `attente`, `trame`, `carre`, `ecris`, `dessin`, `touches`, `note`, `silence`, `son` |
 
@@ -134,6 +194,7 @@ Les numéros de ligne sont facultatifs (`LABEL` sert de repère), et une ligne q
 | `#IMAGE titre,X,Y` | image |
 | `#TRAME` | attend l'image suivante |
 | `#CARTE`, `#VUE`, `#GENRE`, `#TUILE`, `#POSE`, `#RETRACE` | voir « Décors en tuiles » |
+| `#MUSIQUE`, `#BRUITAGE`, `#CADENCE`, `#SILENCE` | voir « Musique et bruitages » |
 | `T=#TOUCHES` | 1 gauche, 2 droite, 4 tir, 8 haut, 16 bas, additionnés |
 
 Ils deviennent des `POKE` et des `USR` : la variable `ZZ` leur est réservée, et le vecteur de `USR` n'est plus libre. Le texte réellement tapé est dans `build/tmp/programme.bas`.
