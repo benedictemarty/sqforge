@@ -52,6 +52,10 @@ Chaque fichier ouvert a son onglet, et la fiche du projet aussi. On y retrouve l
 
 Un fichier modifié par un autre programme est relu quand on revient à son onglet ; l'annulation repart alors de zéro.
 
+### L'aperçu à côté
+
+Le bouton ▥ d'un onglet (visible au survol ou au focus), ou l'onglet tiré dans le panneau, affiche une ressource **à côté de l'éditeur, en lecture seule** : voir la carte ou les sprites en écrivant le code. Les sprites, tuiles, images et cartes sont dessinés ; le reste est montré comme texte. L'aperçu se rafraîchit quand on enregistre le fichier montré (ou une tuile d'une carte montrée). On tire le séparateur, ou on le pousse aux flèches ←→ une fois choisi, pour régler la largeur ; la croix le ferme. L'aperçu revient avec le projet et après rechargement.
+
 ### L'éditeur de code
 
 Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile une copie du projet à chaque pause. En bas, la taille du programme ou le nombre de fautes.

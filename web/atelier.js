@@ -41,6 +41,7 @@ async function ouvreProjet(nom) {
   const l = await fichiers();
   if (moi !== tour) return;
   Code.quitte(); Code.oublie(); gardes.clear(); Debogue.projet(nom);
+  Apercu.charge(nom, l);
   await vaOnglet(Onglets.charge(nom, l) || l.find(f => /^src\/main\./.test(f)) || l[0]);
 }
 /* ---------- onglets : on retrouve chaque ressource comme on l'a laissée, si son fichier n'a pas changé ---------- */
@@ -97,6 +98,7 @@ async function fichiers() {
     if (ext !== null) { const b = document.createElement('button'); b.textContent = '+'; b.title = `Ajouter : ${titre.toLowerCase()}`; b.setAttribute('aria-label', b.title); b.dataset.plus = ext || 'code'; b.onclick = surete(() => ajouteFichier(ext)); h.append(b); }
     return [h, u];
   }));
+  Apercu.elague(l);
   return l;
 }
 const lisFiche = () => api(`projets/${E.projet}/fiche`);
@@ -173,7 +175,7 @@ async function enregistre() {
   const f = E.fichier;
   marque(false);
   envoi = api(url(f), { method: 'PUT', body: t });
-  try { await envoi; E.lu = t; } catch (e) { marque(true); throw e; }
+  try { await envoi; E.lu = t; Apercu.rafraichit(f); } catch (e) { marque(true); throw e; }
   if (E.mode === 'sprites') try { $('info').textContent = (await api('sprites', { method: 'POST', body: t })).message; } catch (e) { journal(e.message, true); }
 }
 /* ---------- construction ---------- */
@@ -446,7 +448,8 @@ Code.branche({ marque: () => { marque(true); Debogue.change(); }, debogable: f =
   textes: async () => Object.fromEntries(await Promise.all(E.liste.filter(f => /^src\//.test(f)).map(async f => [f, await api(url(f))]))) });
 Debogue.branche({ journal, surete, ouvre: async f => { if (f !== E.fichier) await ouvre(f); } });
 Studio.branche({ marque: () => marque(true), journal, surete });
-Onglets.branche({ va: surete(vaOnglet), ferme: surete(fermeOnglet), icone: f => f === Onglets.FICHE ? '☰' : GENRES.find(x => x[1].test(f))[3] });
+Onglets.branche({ va: surete(vaOnglet), ferme: surete(fermeOnglet), cote: f => Apercu.montre(f), icone: f => f === Onglets.FICHE ? '☰' : GENRES.find(x => x[1].test(f))[3] });
+Apercu.branche({ couleurs: () => E.couleurs, lisContenu: f => api(url(f)), jeux, icone: f => GENRES.find(x => x[1].test(f))[3] });
 surete(async () => {
   const e = await api('etat');
   E.couleurs = e.couleurs; E.emulateur = e.emulateur; branche();

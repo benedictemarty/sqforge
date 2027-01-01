@@ -18,7 +18,9 @@ const Onglets = (() => {
       b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', actif); b.tabIndex = actif ? 0 : -1; b.append(i, nom(f) + (actif && S.neuf ? ' •' : ''));
       b.onclick = () => { if (f !== S.actif) hote.va(f); };
       x.textContent = '×'; x.tabIndex = -1; x.className = 'croix'; x.title = `Fermer l'onglet ${nom(f)}`; x.setAttribute('aria-label', x.title); x.onclick = () => hote.ferme(f);
-      d.append(b, x); return d;
+      d.append(b);
+      if (f !== FICHE) { const s = document.createElement('button'); s.textContent = '▥'; s.tabIndex = -1; s.className = 'cote'; s.title = `Afficher ${nom(f)} à côté`; s.setAttribute('aria-label', s.title); s.onclick = () => hote.cote(f); d.append(s); }
+      d.append(x); return d;
     }));
     const a = barre.querySelector('[aria-selected=true]');
     if (a) a.parentNode.scrollIntoView({ block: 'nearest', inline: 'nearest' });
@@ -60,7 +62,7 @@ const Onglets = (() => {
     });
     barre.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
     barre.addEventListener('auxclick', e => { if (e.button === 1 && de(e)) { e.preventDefault(); h.ferme(de(e).dataset.onglet); } });
-    barre.addEventListener('dragstart', e => { tire = de(e)?.dataset.onglet || ''; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', nom(tire)); });
+    barre.addEventListener('dragstart', e => { tire = de(e)?.dataset.onglet || ''; e.dataTransfer.effectAllowed = 'copyMove'; e.dataTransfer.setData('text/plain', nom(tire)); if (tire && tire !== FICHE) e.dataTransfer.setData('application/x-sqforge-onglet', tire); });
     barre.addEventListener('dragover', e => { if (tire) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; } });
     barre.addEventListener('drop', e => {                         /* avant ou après l'onglet visé, selon sa moitié */
       if (!tire) return;

@@ -127,6 +127,11 @@
         <figure><figcaption>Bruit ; tout en bas : aucun ; en haut : grave</figcaption><canvas id="s-ebruit" tabindex="0"></canvas></figure>
       </div>
     </div>
+    <div id="coupe2" role="separator" aria-orientation="vertical" aria-label="Largeur de l'aperçu" tabindex="0" hidden></div>
+    <aside id="apercu2" aria-label="Aperçu" hidden>
+      <div class="barre" id="a-barre"><span id="a-titre"></span><span class="vide"></span><button id="a-ferme" title="Fermer l'aperçu" aria-label="Fermer l'aperçu">×</button></div>
+      <div id="a-vue"></div>
+    </aside>
   </section>
   <aside id="machine">
     <div class="barre" id="m-barre" role="toolbar" aria-label="Machine">
@@ -154,6 +159,7 @@
 <script src="langues.js"></script>
 <script src="code.js"></script>
 <script src="onglets.js"></script>
+<script src="apercu.js"></script>
 <script src="coeur.js"></script>
 <script src="valeurs.js"></script>
 <script src="machine.js"></script>

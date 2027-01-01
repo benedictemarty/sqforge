@@ -67,9 +67,14 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 |---|---|
 | 2.4 Mon programme garde des scores et lit des niveaux sur sa disquette, dans les trois langages | `fichier_test.go`, avec le moniteur libre et celui d'origine ; `test_debogue.js basic` |
 
+## Itération 10, version 0.10.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.11 J'affiche une ressource à côté de l'éditeur, en lecture seule, pour voir la carte ou les sprites en écrivant le code | `test_apercu.js` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |
 |---|---|
 | 2.6 Essai sur un vrai Squale ou sur FPGA | rien n'y a été essayé |
-| 2.11 Deux onglets côte à côte | voir la carte en écrivant le code |
