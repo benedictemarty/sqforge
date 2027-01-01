@@ -105,7 +105,13 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 |---|---|
 | 3.4 Je réutilise du code BASIC : `#import nom` insère le BASIC d'une bibliothèque, ses étiquettes préfixées pour éviter les collisions | `basic_labels_test.go` |
 
-Épopée « Bibliothèques réutilisables » livrée (A–D). Reste, mineur : autocomplétion des noms d'étiquettes dans l'éditeur (web).
+## Itération 16, version 0.16.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 3.5 L'éditeur propose les noms d'étiquettes (`LABEL`) du document et des onglets ouverts en BASIC | `test_code.js` |
+
+Épopée « Bibliothèques réutilisables » entièrement livrée (A–E).
 
 ## À venir, à ordonner avec l'utilisateur
 

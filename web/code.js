@@ -86,7 +86,10 @@ const Code = (() => {
       const r = /#(SPRITE|EFFACE|IMAGE|CARTE|MUSIQUE|BRUITAGE|POSE)\s+\w*$/.exec(avant);
       if (r) return { from, options: S.fiche.ressources.filter(x => x.s === DE[r[1]]).flatMap(x => x.s === 'tuiles' ? x.x : [x.n]).map(n => propose(S.noms.get(n))), validFor: /^\w*$/ };
       if (/#(LIT|GARDE)\s+\w+[%$]?\s*,\s*\w*$/.test(avant)) return { from, options: S.fiche.ressources.filter(x => x.s === 'fichier').map(x => propose(S.noms.get(x.n))), validFor: /^\w*$/ };
-      return { from, options: tous.filter(x => !x.f).map(x => propose(x, !/^[ \w]/.test(c.state.sliceDoc(c.pos, c.pos + 1)))), validFor: /^#?\w*\$?$/ };
+      const vus = new Set(), labels = [];
+      for (const t of [c.state.doc.toString(), ...Object.entries(S.autres).filter(([f]) => f !== S.fichier).map(([, t]) => t)])
+        for (const x of t.matchAll(/^[ \t]*(?:\d+[ \t]*)?LABEL[ \t]+([A-Za-z]\w*)/gm)) if (!vus.has(x[1]) && vus.add(x[1])) labels.push(x[1]);
+      return { from, options: [...tous.filter(x => !x.f).map(x => propose(x, !/^[ \w]/.test(c.state.sliceDoc(c.pos, c.pos + 1)))), ...labels.map(n => ({ label: n, type: 'function', detail: 'étiquette', boost: 1 }))], validFor: /^#?\w*\$?$/ };
     }
     const ici = Langues.symboles(c.state.doc.toString(), S.genre).filter(x => !S.noms.has(x.n));
     for (const [f, t] of Object.entries(S.autres)) if (f !== S.fichier) ici.push(...Langues.symboles(t, S.genre).filter(x => !S.noms.has(x.n)).map(x => ({ ...x, s: `${x.s}, ${f.slice(4)}` })));

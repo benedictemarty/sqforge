@@ -56,6 +56,9 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     /* BASIC : dessins proposés après le raccourci, renumérotation */
     await projet('etoiles', 'src/main.bas'); await etat('sans faute'); await p.evaluate(() => Code.ecris('5 CLS\n7 GOTO 5\n')); await va('5 CLS\n'); await p.keyboard.type('6 #SPRITE vai'); await propose('vaisseau'); await p.keyboard.press('Enter'); await p.keyboard.type(',1,2\n'); await p.click('#c-renum');
     a.equal(await texte(), '10 CLS\n20 #SPRITE vaisseau,1,2\n30 GOTO 10\n'); await etat('sans faute');
+    /* une étiquette du document est proposée */
+    await p.evaluate(() => Code.ecris('LABEL depart\nPLOT 1,1\nGOTO \n')); await va('GOTO '); await p.keyboard.type('dep'); await propose('depart'); await p.keyboard.press('Escape');
+    await p.evaluate(() => Code.ecris('10 CLS\n20 #SPRITE vaisseau,1,2\n30 GOTO 10\n')); await etat('sans faute');
     await p.click('#enregistrer'); await p.waitForFunction(() => !document.getElementById('enregistrer').textContent.includes('•')); a.equal(fs.readFileSync(path.join(d, 'etoiles/src/main.bas'), 'utf8'), '10 CLS\n20 #SPRITE vaisseau,1,2\n30 GOTO 10\n');
     a.deepEqual(fautes, []);
     console.log('code : OK');
