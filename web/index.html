@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SqForge</title>
+<link rel="icon" href="icone.svg" type="image/svg+xml">
+<link rel="stylesheet" href="atelier.css">
+</head>
+<body>
+<header>
+  <h1>SqForge</h1>
+  <label>Projet <select id="projet"></select></label>
+  <button id="nouveau">Nouveau…</button>
+  <span class="vide"></span>
+  <button id="enregistrer" title="Ctrl+S">Enregistrer</button>
+  <button id="construire" title="Ctrl+B">Construire</button>
+  <label>Lancer par <select id="support"><option>cartouche</option><option>cassette</option><option>disquette</option></select></label>
+  <button id="lancer" class="fort" title="Ctrl+Entrée">Lancer</button>
+</header>
+<main>
+  <nav aria-label="Fichiers">
+    <ul id="fichiers"></ul>
+    <button id="ajouter">Ajouter un fichier…</button>
+    <label class="bouton">Importer une image<input type="file" id="import" accept="image/*"></label>
+  </nav>
+  <section id="centre">
+    <p id="accueil">Choisissez un projet, ou créez-en un : assembleur, C ou BASIC.</p>
+    <div id="texte" hidden><pre id="numeros" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Source" wrap="off"></textarea></div>
+    <div id="dessin" hidden>
+      <div class="barre" id="choix-sprite">
+        <label>Sprite <select id="sprite"></select></label>
+        <button id="sprite-neuf">Nouveau</button><button id="sprite-double">Dupliquer</button><button id="sprite-ote">Retirer</button>
+        <label title="Déplacements prévus, sans clignotement : 1,0 -1,0">Glissements <input id="glisse" size="22" placeholder="1,0 -1,0"></label>
+      </div>
+      <div class="barre">
+        <label>Nom <input id="nom" size="12"></label>
+        <label>Taille <input id="largeur" type="number" min="1"> × <input id="hauteur" type="number" min="1"></label>
+        <button id="tailler">Appliquer</button>
+        <label>Zoom <input id="zoom" type="range" min="1" max="32" value="16"></label>
+      </div>
+      <div class="barre" id="outils" role="toolbar" aria-label="Outils">
+        <button data-outil="crayon">Crayon</button><button data-outil="ligne">Ligne</button><button data-outil="cadre">Cadre</button>
+        <button data-outil="plein">Rectangle</button><button data-outil="disque">Disque</button><button data-outil="pot">Pot</button><button data-outil="pipette">Pipette</button>
+        <span class="sep"></span>
+        <button id="defait" title="Ctrl+Z">Annuler</button><button id="refait" title="Ctrl+Y">Rétablir</button>
+        <button id="miroirh">Miroir ↔</button><button id="miroirv">Miroir ↕</button><button id="tourne">Tourner</button>
+        <button data-pas="-1,0" aria-label="Décaler à gauche">←</button><button data-pas="1,0" aria-label="Décaler à droite">→</button><button data-pas="0,-1" aria-label="Décaler en haut">↑</button><button data-pas="0,1" aria-label="Décaler en bas">↓</button>
+      </div>
+      <div class="barre" id="palette" role="toolbar" aria-label="Couleurs"></div>
+      <div id="toile"><canvas id="grille"></canvas></div>
+      <div class="barre"><canvas id="apercu"></canvas><output id="info"></output></div>
+    </div>
+  </section>
+  <aside id="machine">
+    <iframe id="emu" title="Émulateur Phosquale" allow="autoplay; gamepad"></iframe>
+    <p id="liens"></p>
+  </aside>
+</main>
+<pre id="journal" role="log" tabindex="0"></pre>
+<dialog id="dialogue"><form method="dialog"><h2 id="d-titre"></h2><label><span id="d-texte"></span> <input id="d-nom" required></label>
+<label id="d-choix">Langage <select id="d-langage"><option value="asm">Assembleur</option><option value="c">C</option><option value="basic">BASIC</option></select></label>
+<menu><button value="non" formnovalidate>Annuler</button><button value="oui" class="fort">Valider</button></menu></form></dialog>
+<script src="dessin.js"></script>
+<script src="atelier.js"></script>
+</body>
+</html>

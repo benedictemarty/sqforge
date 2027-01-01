@@ -1,0 +1,9 @@
+build/
+/projets/
+__pycache__/
+.pytest_cache/
+phosquale.cfg
+CHANGELOG.md
+ROADMAP.md
+changelog.md
+roadmap.md

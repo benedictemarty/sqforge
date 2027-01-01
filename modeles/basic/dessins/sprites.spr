@@ -1,0 +1,15 @@
+; « . » transparent, 0 blanc, 1 jaune, 2 rose, 3 rouge, 4 cyan, 5 vert, 6 bleu, 7 noir, 8 à E les mêmes en sombre
+fond 7
+sprite balle 8 8
+glisse 1 0
+glisse -1 0
+glisse 0 1
+glisse 0 -1
+..4444..
+.400444.
+40044444
+40444444
+44444444
+4444444C
+.44444C.
+..44CC..

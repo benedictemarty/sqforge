@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: EUPL-1.2
+# make : outils | make cmoc : compilateur C | make tests | make atelier | make exemples | make clean
+CC ?= cc
+CFLAGS ?= -O2
+PYTHON ?= python3
+O := build/outils
+OUTILS := $(addprefix $(O)/,asmram cassette disque sprites banc)
+LWVER := 4.26
+LWSUM := 1eed7a8ab9e82403badf351c1ac7de9d26aaae126f7acac9ecde906fd6636bff
+CMVER := 0.1.103
+CMSUM := d55f1eb6807eaeb6e163ed441fec60eca0bd60148e472e7b5b9fe4332cb040ab
+C := $(CURDIR)/build/cmoc
+
+.PHONY: all cmoc tests atelier exemples clean
+.DELETE_ON_ERROR:
+all: $(OUTILS)
+$(O):
+	mkdir -p $@
+$(O)/asmram: outils/asmram.c outils/asm6809.c | $(O)
+	$(CC) $(CFLAGS) -std=c11 -D_DEFAULT_SOURCE -w -o $@ $<
+$(O)/cassette: outils/cassette.c outils/tape.c outils/tape.h | $(O)
+	$(CC) $(CFLAGS) -std=c11 -D_DEFAULT_SOURCE -w -o $@ outils/cassette.c outils/tape.c -lm
+$(O)/banc: outils/banc.c outils/m6809.c outils/m6809.h | $(O)
+	$(CC) $(CFLAGS) -std=c11 -D_DEFAULT_SOURCE -w -o $@ outils/banc.c outils/m6809.c
+$(O)/disque $(O)/sprites: $(O)/%: outils/%.c | $(O)
+	$(CC) $(CFLAGS) -std=c11 -D_DEFAULT_SOURCE -w -o $@ $< -lm
+
+# compilateur C : lwtools puis CMOC (GPL-3.0), téléchargés, vérifiés et compilés dans build/ ; il faut curl, g++, flex et bison
+cmoc: $(C)/bin/cmoc
+$(C)/bin/cmoc:
+	@for t in curl flex bison c++ cpp; do command -v $$t >/dev/null || { echo "il manque $$t"; exit 1; }; done
+	mkdir -p build/src $(C)/bin
+	curl -fsSL -o build/src/lwtools.tgz http://www.lwtools.ca/releases/lwtools/lwtools-$(LWVER).tar.gz
+	curl -fsSL -o build/src/cmoc.tgz http://sarrazip.com/dev/cmoc-$(CMVER).tar.gz
+	printf '%s  %s\n' $(LWSUM) build/src/lwtools.tgz $(CMSUM) build/src/cmoc.tgz | sha256sum -c
+	cd build/src && rm -rf lwtools-$(LWVER) cmoc-$(CMVER) && tar xzf lwtools.tgz && tar xzf cmoc.tgz
+	$(MAKE) -j4 -C build/src/lwtools-$(LWVER) > build/src/lwtools.log 2>&1 || { tail -20 build/src/lwtools.log; exit 1; }
+	cd build/src/lwtools-$(LWVER) && cp lwasm/lwasm lwlink/lwlink lwlink/lwobjdump lwar/lwar $(C)/bin/
+	cd build/src/cmoc-$(CMVER) && export PATH="$(C)/bin:$$PATH" && { ./configure --prefix=$(C) && $(MAKE) -j4 && $(MAKE) install; } > ../cmoc.log 2>&1 || { tail -20 ../cmoc.log; exit 1; }
+
+tests: all build/pilote
+	sh tests/lance.sh
+atelier: all
+	./sqforge atelier
+exemples: all
+	for e in exemples/*/; do ./sqforge construire $$e || exit 1; done
+clean:
+	rm -rf $(O) exemples/*/build
+
+# essais : le cœur de Phosquale, compilé ici ; rien n'est écrit chez lui
+PHOSQUALE ?= ../Phosquale
+COEUR := $(shell sed -n 's/^CORE := //p' $(PHOSQUALE)/Makefile 2>/dev/null)
+COEURO := $(COEUR:%.c=build/phosquale/%.o)
+build/phosquale/%.o: $(PHOSQUALE)/%.c
+	@mkdir -p $(@D)
+	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -c -o $@ $<
+build/pilote: tests/pilote.c $(COEURO)
+	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -o $@ $^ -lm -lpthread

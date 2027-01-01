@@ -1,0 +1,3 @@
+nom = "ETOILES"
+langage = "basic"
+supports = ["cartouche", "cassette", "disquette"]

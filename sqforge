@@ -1,0 +1,4 @@
+#!/bin/sh
+# SPDX-License-Identifier: EUPL-1.2
+ici=$(dirname "$(readlink -f "$0")")
+PYTHONPATH="$ici${PYTHONPATH:+:$PYTHONPATH}" exec python3 -m forge "$@"

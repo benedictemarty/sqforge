@@ -1,0 +1,3 @@
+nom = "VITRINE"
+langage = "asm"
+supports = ["cartouche", "cassette", "disquette"]

@@ -1,0 +1,3 @@
+nom = "@NOM@"
+langage = "basic"
+supports = ["cartouche", "cassette", "disquette"]
