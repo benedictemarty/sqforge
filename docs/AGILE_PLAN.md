@@ -99,9 +99,16 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 |---|---|
 | 3.3 J'écris du BASIC sans numéros : `GOTO`/`GOSUB`/`ON…GOTO`/`THEN` visent des étiquettes `LABEL`, la forge les résout en numéros et refuse les étiquettes manquantes | `basic_labels_test.go` |
 
+## Itération 15, version 0.15.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 3.4 Je réutilise du code BASIC : `#import nom` insère le BASIC d'une bibliothèque, ses étiquettes préfixées pour éviter les collisions | `basic_labels_test.go` |
+
+Épopée « Bibliothèques réutilisables » livrée (A–D). Reste, mineur : autocomplétion des noms d'étiquettes dans l'éditeur (web).
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |
 |---|---|
-| 3.4 `#import` d'une bibliothèque BASIC, labels préfixés | réutiliser du code BASIC (s'appuie sur 3.3) |
 | 2.6 Essai sur un vrai Squale ou sur FPGA | rien n'y a été essayé |

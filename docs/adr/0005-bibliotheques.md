@@ -1,6 +1,6 @@
 # 0005 : bibliothèques réutilisables entre projets
 
-Date : 2027-01-01. État : accepté. Étapes faites : A ressources (0.12.0), B code asm/C (0.13.0), C BASIC par labels (0.14.0). À venir : D `#import` BASIC, E autocomplétion des labels.
+Date : 2027-01-01. État : accepté. Épopée livrée : A ressources (0.12.0), B code asm/C (0.13.0), C BASIC par labels (0.14.0), D `#import` BASIC (0.15.0). Reste, mineur : E autocomplétion des noms d'étiquettes dans l'éditeur.
 
 Besoin : réutiliser du code et des ressources d'un projet à l'autre au lieu de les recopier, créer ses propres bibliothèques, et que l'autocomplétion les connaisse. Aujourd'hui `biblio/` est la bibliothèque standard, embarquée dans l'exécutable ; un projet ne voit que ses fichiers `src/` et `dessins/`, et rien ne se partage entre projets.
 

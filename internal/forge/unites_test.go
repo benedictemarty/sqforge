@@ -144,7 +144,7 @@ func TestProgrammeControle(t *testing.T) {
 
 func traduitT(t *testing.T, texte string, d *Dessins) []string {
 	t.Helper()
-	l, err := traduit(texte, "main.bas", d)
+	l, err := traduit(texte, "main.bas", d, nil)
 	verifieErr(t, err)
 	var r []string
 	for _, x := range l {
@@ -168,7 +168,7 @@ func TestBasicRefuse(t *testing.T) {
 	d := &Dessins{sprites: []string{"a"}}
 	for texte, motif := range map[string]string{"10 #SPRITE z,1,2": "inconnu", "10 #SPRITE a,1": "attendu", "10 #BIDULE": "inconnu", "10 A\n10 B": "déjà", "20 A\n10 B": "après",
 		"10 PRINT \"é\"": "caractère", "10 " + strings.Repeat("A", 240): "longue", "": "vide", "10": "ligne vide", "#VUE 1": "attendu", "#SILENCE 1": "attendu"} {
-		_, err := traduit(texte, "main.bas", d)
+		_, err := traduit(texte, "main.bas", d, nil)
 		refuse(t, err, motif)
 	}
 }

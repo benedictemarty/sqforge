@@ -47,11 +47,10 @@ Un projet déclare `bibliotheques = ["commun", ...]` dans son `sqforge.toml` :
 - Les **ressources** des bibliothèques s'ajoutent aux siennes, utilisables par leur nom (`#SPRITE coeur,…` en BASIC, comme si elles étaient dans le projet). Un nom employé à la fois dans le projet et dans une bibliothèque est une faute.
 - En **assembleur**, les `src/` des bibliothèques s'ajoutent aux dossiers de recherche d'`INCLUDE` : on écrit `INCLUDE "cadre.inc"`.
 - En **C**, ils deviennent des `-I` (les `.h` sont trouvés) et les `.c` des bibliothèques sont compilés et liés avec le projet.
+- En **BASIC**, une ligne `#import nom` insère le BASIC de la bibliothèque (ses `src/*.bas`). Ses étiquettes sont préfixées par `nom_` pour ne pas heurter celles du projet : un sous-programme `LABEL pose` de la bibliothèque `physique` s'appelle `GOSUB physique_pose`.
 - Les symboles ainsi rendus disponibles (ressources, routines, fonctions, constantes) sont proposés par l'autocomplétion de l'éditeur.
 
 L'emplacement par défaut, `bibliotheques/` à côté des projets, se change avec la variable d'environnement `SQUALE_BIBLIO`.
-
-Le partage de **code BASIC** (par labels et `#import`) viendra ensuite (voir `docs/adr/0005-bibliotheques.md`).
 
 ## Atelier
 
@@ -326,6 +325,7 @@ Les numéros de ligne sont facultatifs : la forge les attribue. Pour se repérer
 
 Ils deviennent des `POKE` et des `USR` : la variable `ZZ` leur est réservée, et le vecteur de `USR` n'est plus libre. Le texte donné à SQLBasic est dans `build/tmp/programme.bas`.
 `RND(0)` tire un nombre nouveau ; `RND(1)` répète le dernier.
+`#import nom` insère le BASIC d'une bibliothèque partagée, ses étiquettes préfixées (voir « Bibliothèques partagées »).
 
 La construction signale les instructions inconnues, les parenthèses, les renvois à une ligne absente, les étiquettes inconnues et ce que l'interpréteur refuse à la saisie. Le reste (types, arguments) ne se voit qu'en marche : `ERREUR n LIGNE n`.
 Le programme est embarqué déjà traduit : il démarre dès qu'il est chargé, quelle que soit sa longueur, et son texte n'occupe pas la mémoire.

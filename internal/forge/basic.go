@@ -4,6 +4,7 @@ package forge
 
 import (
 	"fmt"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -79,13 +80,19 @@ var (
 	reNumero    = re(`^(\d+)\s*`)
 	reTableau   = re(`^[A-Z][A-Z0-9_]*%?$`)
 	reRaccourci = re(`^#([A-Z]{3,})\b\s*`)
-	reLabelDecl = re(`^LABEL\s+([A-Za-z]\w*)\s*(?::(.*))?$`) // déclaration d'étiquette, seule ou suivie de « : reste »
-	reMotSaut   = re(`(?i)\b(GOTO|GOSUB|RESTORE|RESUME|THEN|ELSE)\b`)
-	reIdentDeb  = re(`^[A-Za-z][A-Za-z0-9_]*`)
+	reLabelDecl  = re(`^LABEL\s+([A-Za-z]\w*)\s*(?::(.*))?$`) // déclaration d'étiquette, seule ou suivie de « : reste »
+	reLabelDebut = re(`^(\s*(?:\d+\s*)?LABEL\s+)([A-Za-z]\w*)`) // la déclaration en tête de ligne, numéro éventuel inclus
+	reMotSaut    = re(`(?i)\b(GOTO|GOSUB|RESTORE|RESUME|THEN|ELSE)\b`)
+	reIdentDeb   = re(`^[A-Za-z][A-Za-z0-9_]*`)
+	reImport     = re(`^#import\s+([A-Za-z]\w*)\s*$`) // directive : insère le BASIC d'une bibliothèque
 )
 
 // traduit rend le texte BASIC, avec les raccourcis remplacés ; « nom » sert aux messages.
-func traduit(texte, nom string, d *Dessins) ([]ligneBasic, error) {
+func traduit(texte, nom string, d *Dessins, biblios map[string]string) ([]ligneBasic, error) {
+	texte, err := developpeImports(texte, nom, biblios)
+	if err != nil {
+		return nil, err
+	}
 	var r []ligneBasic
 	numero := 0
 	labels := map[string]int{} // nom d'étiquette (majuscules) -> numéro de ligne
@@ -226,17 +233,18 @@ func traduit(texte, nom string, d *Dessins) ([]ligneBasic, error) {
 	return r, nil
 }
 
-// resoudLabels remplace, dans les contextes de saut (GOTO, GOSUB, RESTORE, RESUME, et une
-// étiquette juste après THEN/ELSE), les étiquettes par leur numéro de ligne. Hors guillemets.
-// Rend le texte réécrit et la première étiquette référencée mais inconnue (vide si aucune).
-func resoudLabels(t string, labels map[string]int) (string, string) {
+// parcoursSaut applique « remplace » aux identifiants cibles de saut de t (après GOTO, GOSUB,
+// RESTORE, RESUME, THEN, ELSE, et les listes de ON … GOTO/GOSUB), hors guillemets. « remplace »
+// rend le texte de substitution et true pour substituer. Rend le texte réécrit et le premier
+// identifiant « dur » (après GOTO/GOSUB) laissé non substitué, utile pour signaler une étiquette inconnue.
+func parcoursSaut(t string, remplace func(id string) (string, bool)) (string, string) {
 	masque := reTexte.ReplaceAllStringFunc(t, func(m string) string { return strings.Repeat(" ", len(m)) })
 	type rempl struct {
 		d, f int
 		v    string
 	}
 	var rempls []rempl
-	inconnu := ""
+	reste := ""
 	saute := func(p int) int {
 		for p < len(masque) && (masque[p] == ' ' || masque[p] == '\t') {
 			p++
@@ -252,10 +260,10 @@ func resoudLabels(t string, labels map[string]int) (string, string) {
 			p = saute(p)
 			id := reIdentDeb.FindString(masque[p:])
 			if id == "" {
-				break // numéro, fin, ou autre : rien à résoudre ici
+				break // numéro, fin, ou autre : rien ici
 			}
-			if num, oui := labels[strings.ToUpper(id)]; oui {
-				rempls = append(rempls, rempl{p, p + len(id), strconv.Itoa(num)})
+			if v, oui := remplace(id); oui {
+				rempls = append(rempls, rempl{p, p + len(id), v})
 				p = saute(p + len(id))
 				if liste && p < len(masque) && masque[p] == ',' {
 					p++
@@ -263,14 +271,14 @@ func resoudLabels(t string, labels map[string]int) (string, string) {
 				}
 				break
 			}
-			if dur && inconnu == "" {
-				inconnu = id // après GOTO/GOSUB/RESTORE/RESUME, un identifiant non étiquette est une étiquette inconnue
+			if dur && reste == "" {
+				reste = id
 			}
-			break // après THEN/ELSE, un identifiant non étiquette est une instruction : on laisse
+			break // après THEN/ELSE, un identifiant non substitué est une instruction : on laisse
 		}
 	}
 	if len(rempls) == 0 {
-		return t, inconnu
+		return t, reste
 	}
 	var b strings.Builder
 	prev := 0
@@ -280,7 +288,92 @@ func resoudLabels(t string, labels map[string]int) (string, string) {
 		prev = x.f
 	}
 	b.WriteString(t[prev:])
-	return b.String(), inconnu
+	return b.String(), reste
+}
+
+// resoudLabels remplace, dans les contextes de saut, les étiquettes par leur numéro de ligne.
+// Rend le texte réécrit et la première étiquette référencée mais inconnue (vide si aucune).
+func resoudLabels(t string, labels map[string]int) (string, string) {
+	return parcoursSaut(t, func(id string) (string, bool) {
+		if n, oui := labels[strings.ToUpper(id)]; oui {
+			return strconv.Itoa(n), true
+		}
+		return "", false
+	})
+}
+
+// developpeImports remplace chaque ligne « #import nom » par le BASIC de la bibliothèque « nom »,
+// dont les étiquettes sont préfixées par « nom_ » pour ne pas heurter celles du projet.
+func developpeImports(texte, nom string, biblios map[string]string) (string, error) {
+	var b strings.Builder
+	for n, s := range lignes(texte) {
+		m := reImport.FindStringSubmatch(strings.TrimSpace(s))
+		if m == nil {
+			b.WriteString(s + "\n")
+			continue
+		}
+		dir, oui := biblios[m[1]]
+		if !oui {
+			return "", faute("src/%s:%d : #import « %s » : bibliothèque non déclarée dans sqforge.toml", nom, n+1, m[1])
+		}
+		code, err := litBibliothequeBasic(dir, m[1])
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(prefixeLabelsBasic(code, m[1]) + "\n")
+	}
+	return b.String(), nil
+}
+
+// litBibliothequeBasic rend le BASIC d'une bibliothèque : ses src/*.bas, triés et concaténés.
+func litBibliothequeBasic(dir, nom string) (string, error) {
+	fs, _ := filepath.Glob(filepath.Join(dir, "src", "*.bas"))
+	slices.Sort(fs)
+	if len(fs) == 0 {
+		return "", faute("#import « %s » : la bibliothèque n'a pas de source BASIC (src/*.bas)", nom)
+	}
+	var b strings.Builder
+	for _, f := range fs {
+		t, err := lisTexte(f, nom+"/"+filepath.Base(f))
+		if err != nil {
+			return "", err
+		}
+		b.WriteString(t + "\n")
+	}
+	return b.String(), nil
+}
+
+// prefixeLabelsBasic préfixe par « prefixe_ » les étiquettes déclarées dans ce code et leurs renvois.
+func prefixeLabelsBasic(code, prefixe string) string {
+	labels := map[string]bool{}
+	for _, s := range lignes(code) {
+		t := strings.TrimSpace(s)
+		if m := reNumero.FindStringSubmatch(t); m != nil {
+			t = t[len(m[0]):]
+		}
+		if m := reLabelDecl.FindStringSubmatch(t); m != nil {
+			labels[strings.ToUpper(m[1])] = true
+		}
+	}
+	if len(labels) == 0 {
+		return code
+	}
+	var b strings.Builder
+	for _, s := range lignes(code) {
+		// la déclaration « LABEL x » en tête de ligne
+		if m := reLabelDebut.FindStringSubmatchIndex(s); m != nil && labels[strings.ToUpper(s[m[4]:m[5]])] {
+			s = s[:m[4]] + prefixe + "_" + s[m[4]:]
+		}
+		// les renvois vers ces étiquettes
+		s, _ = parcoursSaut(s, func(id string) (string, bool) {
+			if labels[strings.ToUpper(id)] {
+				return prefixe + "_" + id, true
+			}
+			return "", false
+		})
+		b.WriteString(s + "\n")
+	}
+	return b.String()
 }
 
 var instructionsBasic = strings.Fields(`LET PRINT IF GOTO GOSUB RETURN FOR NEXT CALL SUB LABEL LOCAL DIM INPUT READ DATA RESTORE REM ON RESUME END STOP CONT RUN NEW LIST CLEAR

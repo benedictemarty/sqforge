@@ -203,7 +203,11 @@ func faitBasic(p *Projet, tmp string) (*Programme, error) {
 	if err != nil {
 		return nil, err
 	}
-	l, err := traduit(texte, nom, d)
+	biblios := map[string]string{}
+	for _, b := range p.Bibliotheques {
+		biblios[filepath.Base(b)] = b
+	}
+	l, err := traduit(texte, nom, d, biblios)
 	if err != nil {
 		return nil, err
 	}
