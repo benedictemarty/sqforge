@@ -21,7 +21,7 @@ nav ul { list-style: none; margin: 0; padding: 0; }
 nav li { display: flex; } nav li button { border: 0; background: none; text-align: left; }
 nav li button:first-child { flex: 1; overflow-wrap: anywhere; } nav li [aria-current=true] { background: #273040; color: var(--accent); }
 .bouton { text-align: center; position: relative; }
-#centre { min-width: 0; min-height: 0; display: grid; } #accueil { place-self: center; color: var(--pale); }
+#centre { min-width: 0; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); } #accueil { place-self: center; color: var(--pale); }
 #texte { display: grid; grid-template-columns: auto 1fr; min-height: 0; }
 #numeros, #code { margin: 0; padding: 10px; font: 13px/19px ui-monospace, monospace; }
 #numeros { color: var(--pale); text-align: right; overflow: hidden; user-select: none; }
@@ -32,6 +32,7 @@ nav li button:first-child { flex: 1; overflow-wrap: anywhere; } nav li [aria-cur
 #apercu { background: #000; image-rendering: pixelated; }
 #palette button { width: 30px; height: 30px; padding: 0; color: #fff; text-shadow: 0 0 2px #000, 0 0 2px #000; }
 #palette [aria-pressed=true] { outline: 3px solid var(--accent); }
+#tuiles { max-height: 96px; overflow: auto; } #tuiles button { padding: 2px; line-height: 0; } #tuiles canvas { width: 32px; height: 32px; image-rendering: pixelated; background: #000; }
 .sep { width: 10px; } #info { color: var(--pale); white-space: pre-line; }
 #machine { border-left: 1px solid var(--trait); display: flex; flex-direction: column; min-height: 0; }
 #emu { flex: 1; border: 0; width: 100%; background: #000; } #liens { margin: 8px; } #liens a { color: var(--accent); margin-right: 10px; }

@@ -14,7 +14,7 @@ from . import chaine, dessin, projet
 from .commun import RACINE, VERSION, Erreur, lance, outil, phosquale
 
 TAILLE = 1 << 20
-SOURCE = re.compile(r'(sqforge\.toml|(src|dessins)/[A-Za-z0-9_-]{1,40}\.(asm|inc|c|h|bas|spr|img|txt))')
+SOURCE = re.compile(r'(sqforge\.toml|(src|dessins)/[A-Za-z0-9_-]{1,40}\.(asm|inc|c|h|bas|spr|img|til|map|txt))')
 TYPES = {'.js': 'text/javascript', '.wasm': 'application/wasm', '.css': 'text/css', '.html': 'text/html; charset=utf-8',
          '.svg': 'image/svg+xml', '.json': 'application/json'}
 
@@ -74,7 +74,7 @@ class Demande(BaseHTTPRequestHandler):
 
     def chemin(self, d, nom):
         if not SOURCE.fullmatch(nom):
-            raise Erreur(f'« {nom} » : src/ ou dessins/, lettres, chiffres, _ et -, en .asm .inc .c .h .bas .spr .img .txt')
+            raise Erreur(f'« {nom} » : src/ ou dessins/, lettres, chiffres, _ et -, en .asm .inc .c .h .bas .spr .img .til .map .txt')
         p = d / nom
         if not p.resolve().is_relative_to(d.resolve()):
             raise Erreur('fichier hors du projet')

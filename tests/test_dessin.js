@@ -6,9 +6,13 @@ test('.spr et .img : aller et retour', () => {
   const ex = path.join(__dirname, '../exemples');
   for (const e of fs.readdirSync(ex)) for (const f of fs.readdirSync(path.join(ex, e, 'dessins'))) {
     const t = fs.readFileSync(path.join(ex, e, 'dessins', f), 'utf8');
-    a.equal(f.endsWith('.spr') ? D.ecritSprites(D.litSprites(t)) : D.ecritImage(D.litImage(t)), t);
+    a.equal({ '.spr': x => D.ecritSprites(D.litSprites(x)), '.img': x => D.ecritImage(D.litImage(x)), '.til': x => D.ecritTuiles(D.litTuiles(x)), '.map': x => D.ecritCarte(D.litCarte(x)) }[path.extname(f)](t), t);
   }
   a.throws(() => D.litSprites('sprite a 2 2\n..')); a.throws(() => D.litSprites('sprite a 2 1\n...')); a.throws(() => D.litImage('image a 2 1\n.Z'));
+});
+test('tuiles et cartes refusées, signes libres', () => {
+  a.throws(() => D.litTuiles('tuiles a 9')); a.throws(() => D.litTuiles('tuiles a 8')); a.throws(() => D.litTuiles('tuiles a 8\ntuile . b 0\n..')); a.throws(() => D.litCarte('carte a b 2 1\n.'));
+  const l = []; for (let c; (c = D.signeLibre(l));) l.push({ signe: c }); a.equal(l.length, 93); a.equal(new Set(l.map(t => t.signe)).size, 93); a.ok(!l.some(t => t.signe === ';'));
 });
 test('tracés', () => {
   let p = D.vide(5, 5); D.ligne(p, 0, 0, 4, 4, '1'); a.deepEqual(T(p), ['1....', '.1...', '..1..', '...1.', '....1']);

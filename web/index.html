@@ -29,13 +29,15 @@
     <div id="texte" hidden><pre id="numeros" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Source" wrap="off"></textarea></div>
     <div id="dessin" hidden>
       <div class="barre" id="choix-sprite">
-        <label>Sprite <select id="sprite"></select></label>
+        <label><span id="quoi">Sprite</span> <select id="sprite"></select></label>
         <button id="sprite-neuf">Nouveau</button><button id="sprite-double">Dupliquer</button><button id="sprite-ote">Retirer</button>
-        <label title="Déplacements prévus, sans clignotement : 1,0 -1,0">Glissements <input id="glisse" size="22" placeholder="1,0 -1,0"></label>
+        <label id="zone-genre" title="Nombre libre, de 0 à 255, rendu par genre_en : 1 pour les murs, par exemple">Genre <input id="genre" type="number" min="0" max="255"></label>
+        <label id="zone-glisse" title="Déplacements prévus, sans clignotement : 1,0 -1,0">Glissements <input id="glisse" size="22" placeholder="1,0 -1,0"></label>
       </div>
       <div class="barre">
         <label>Nom <input id="nom" size="12"></label>
         <label>Taille <input id="largeur" type="number" min="1"> × <input id="hauteur" type="number" min="1"></label>
+        <label id="zone-jeu">Tuiles <select id="jeu"></select></label>
         <button id="tailler">Appliquer</button>
         <label>Zoom <input id="zoom" type="range" min="1" max="32" value="16"></label>
       </div>
@@ -47,6 +49,7 @@
         <button id="miroirh">Miroir ↔</button><button id="miroirv">Miroir ↕</button><button id="tourne">Tourner</button>
         <button data-pas="-1,0" aria-label="Décaler à gauche">←</button><button data-pas="1,0" aria-label="Décaler à droite">→</button><button data-pas="0,-1" aria-label="Décaler en haut">↑</button><button data-pas="0,1" aria-label="Décaler en bas">↓</button>
       </div>
+      <div class="barre" id="tuiles" role="toolbar" aria-label="Tuiles" hidden></div>
       <div class="barre" id="palette" role="toolbar" aria-label="Couleurs"></div>
       <div id="toile"><canvas id="grille"></canvas></div>
       <div class="barre"><canvas id="apercu"></canvas><output id="info"></output></div>

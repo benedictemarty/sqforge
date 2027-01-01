@@ -32,6 +32,15 @@ void sprite(octet x, octet y, const octet *liste);            /* dessins/x.spr :
 void image(octet x, octet y, const octet *donnees);           /* dessins/x.img */
 octet collision(const rect_t *a, const rect_t *b);
 
+/* Décor : dessins/x.til (tuiles) et dessins/x.map (carte). À l'écran, x et y ; dans la carte, colonne et ligne, de 0, depuis le haut gauche. */
+void montre_carte(octet x, octet y, octet *carte);            /* sur un écran vide ; la vue va jusqu'aux bords droit et bas */
+void vue_carte(octet colonne, octet ligne_);                  /* déplace la vue d'une carte plus grande que l'écran */
+octet tuile_en(octet x, octet y);                             /* numéro de la tuile sous ce point ; 255 hors de la vue */
+octet genre_en(octet x, octet y);                             /* son genre ; 255 hors de la vue */
+void pose_tuile(octet colonne, octet ligne_, octet numero);   /* change la carte, et l'écran ; numéros : JEU_TUILE */
+void retrace(octet x, octet y, octet l, octet h);             /* remet le décor sous un sprite effacé */
+#define TAILLE_CARTE(c) (4 + (mot)(c)[0] * (c)[1])            /* octets, pour en garder une copie */
+
 void note(mot periode, octet volume);                         /* période : 109375 / fréquence ; volume 0 à 15 */
 void son(octet registre, octet valeur);                       /* AY-3-8910 */
 void silence(void);

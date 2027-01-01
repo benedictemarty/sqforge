@@ -107,3 +107,39 @@ def test_projet(tmp_path):
         f.write_text(t)
         with pytest.raises(Erreur, match=motif):
             projet.Projet(tmp_path / 'Pasm')
+
+
+TIL = 'tuiles t 8\n' + ''.join(f'tuile {s} {n} {g}\n' + (c * 8 + '\n') * 8 for s, n, g, c in (('.', 'vide', 0, '.'), ('#', 'mur', 1, '3')))
+
+
+def test_tuiles_et_carte(tmp_path):
+    (tmp_path / 'a.til').write_text(TIL)
+    jeu, cote, t = dessin.lit_tuiles(tmp_path / 'a.til')
+    assert (jeu, cote, [x[:3] for x in t]) == ('t', 8, [('.', 'vide', 0), ('#', 'mur', 1)])
+    (tmp_path / 'a.map').write_text('carte c t 3 2\n.#.\n##.\n')
+    assert dessin.lit_carte(tmp_path / 'a.map', {'t': t}) == ('c', 't', 3, 2, bytes([0, 1, 0, 1, 1, 0]))
+    for x in ('carte c u 1 1\n.', 'carte c t 2 1\n.', 'carte c t 1 2\n.', 'carte c t 1 1\nZ', 'carte c t 0 1\n', ''):
+        (tmp_path / 'b.map').write_text(x)
+        with pytest.raises(Erreur):
+            dessin.lit_carte(tmp_path / 'b.map', {'t': t})
+    for x in ('', 'tuiles t 9', 'tuiles t 8', TIL + TIL[11:], TIL.replace('mur 1', 'mur 256'), TIL.replace('3' * 8, '3' * 7, 1), TIL.replace('tuile #', 'tuile ;')):
+        (tmp_path / 'b.til').write_text(x)
+        with pytest.raises(Erreur):
+            dessin.lit_tuiles(tmp_path / 'b.til')
+
+
+def test_noms_de_dessins(tmp_path):
+    p = projet.nouveau(tmp_path / 'P', 'asm')
+    for nom, motif in (('balle', 'deux fois'), ('retrace', 'réservé')):
+        (p.dossier / 'dessins/x.img').write_text(f'image {nom} 1 1\n3\n')
+        with pytest.raises(Erreur, match=motif):
+            dessin.prepare(p, tmp_path)
+
+
+def test_basic_decor():
+    t = basic.traduit('#CARTE c,0,255\n#GENRE G,X+1,Y\n#TUILE N%,X,Y\n#RETRACE X,Y,8,8\n#VUE 16,0\n#POSE t_mur,C,L\n#POSE N%,1,2', [], [], cartes=['c'], tuiles={'t_mur': 1})
+    assert [x.split(' ', 1)[1] for _, x in t] == ['POKE 58864,0:POKE 58865,255:ZZ=USR(400)', 'POKE 58864,X+1:POKE 58865,Y:G=USR(202)', 'POKE 58864,X:POKE 58865,Y:N%=USR(203)',
+        'POKE 58864,X:POKE 58865,Y:POKE 58866,8:POKE 58867,8:ZZ=USR(204)', 'POKE 58864,16:POKE 58865,0:ZZ=USR(205)', 'POKE 58864,C:POKE 58865,L:POKE 58866,1:ZZ=USR(206)',
+        'POKE 58864,1:POKE 58865,2:POKE 58866,N%:ZZ=USR(206)']
+    with pytest.raises(Erreur, match='attendu'):
+        basic.traduit('#VUE 1', [], [])

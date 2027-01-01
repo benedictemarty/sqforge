@@ -91,6 +91,39 @@ octet collision(const rect_t *r1, const rect_t *r2) { octet r; asm {
         puls u
         anda #4
         sta r } return !r; }                                  /* la réponse est dans l'indicateur Z */
+void montre_carte(octet gx, octet gy, octet *carte) { asm {
+        ldx carte
+        lda gx
+        ldb gy
+        jsr A_montre_carte } }
+void vue_carte(octet colonne, octet ligne_) { asm {
+        lda colonne
+        ldb ligne_
+        jsr A_vue_carte } }
+octet tuile_en(octet gx, octet gy) { octet r; asm {
+        lda gx
+        ldb gy
+        jsr A_tuile_en
+        sta r } return r; }
+octet genre_en(octet gx, octet gy) { octet r; asm {
+        lda gx
+        ldb gy
+        jsr A_tuile_en
+        stb r } return r; }
+void pose_tuile(octet colonne, octet ligne_, octet numero) { asm {
+        lda numero
+        sta A_tuile
+        lda colonne
+        ldb ligne_
+        jsr A_pose_tuile } }
+void retrace(octet gx, octet gy, octet l, octet h) { asm {
+        lda l
+        sta A_large
+        lda h
+        sta A_haute
+        lda gx
+        ldb gy
+        jsr A_retrace } }
 void note(mot periode, octet volume) { asm {
         ldx periode
         ldb volume

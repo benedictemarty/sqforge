@@ -5,7 +5,12 @@ import re
 from .commun import BIBLIO, Erreur, lance, outil
 
 LIGNE = 238                                                   # le tampon de saisie de SQLBasic fait 240 octets
-POSX, POSY = 0xE5F0, 0xE5F1
+POSX = 0xE5F0                                                 # puis y, largeur ou tuile, hauteur ; voir biblio/basic/pont.inc
+
+# raccourcis : arguments, sorte de dessin, premier numéro de USR
+DESSINS = {'SPRITE': ('nom,x,y', 'sprite', 0), 'EFFACE': ('nom,x,y', 'sprite', 100), 'IMAGE': ('nom,x,y', 'image', 300), 'CARTE': ('nom,x,y', 'carte', 400)}
+DECOR = {'GENRE': ('variable,x,y', 202), 'TUILE': ('variable,x,y', 203), 'RETRACE': ('x,y,largeur,hauteur', 204), 'VUE': ('colonne,ligne', 205),
+         'POSE': ('tuile,colonne,ligne', 206)}
 
 
 def _arguments(s, i):
@@ -26,7 +31,7 @@ def _arguments(s, i):
     return args + [mot.strip()] if mot.strip() or args else [], i
 
 
-def traduit(texte, sprites, images, nom='main.bas'):
+def traduit(texte, sprites, images, nom='main.bas', cartes=(), tuiles=None):
     """Rend [(ligne du source, texte BASIC)], trié par numéro, avec les raccourcis remplacés."""
     r, numero = {}, 0
     for n, s in enumerate(texte.splitlines(), 1):
@@ -62,16 +67,25 @@ def traduit(texte, sprites, images, nom='main.bas'):
                 o += 'USR(201)'
             elif mot == 'TRAME':
                 o += 'ZZ=USR(200)'
-            elif mot in ('SPRITE', 'EFFACE', 'IMAGE'):
+            elif mot in DESSINS or mot in DECOR:
                 a, i = _arguments(s, i)
-                if len(a) != 3:
-                    faute(f'#{mot} nom,x,y attendu')
-                liste, base = {'SPRITE': (sprites, 0), 'EFFACE': (sprites, 100), 'IMAGE': (images, 300)}[mot]
-                if a[0] not in liste:
-                    faute(f'#{mot} : dessin « {a[0]} » inconnu ; connus : ' + (', '.join(liste) or 'aucun'))
-                o += f'POKE {POSX},{a[1]}:POKE {POSY},{a[2]}:ZZ=USR({base + liste.index(a[0])})'
+                modele = DESSINS[mot][0] if mot in DESSINS else DECOR[mot][0]
+                if len(a) != modele.count(',') + 1 or not all(a):
+                    faute(f'#{mot} {modele} attendu')
+                if mot in DESSINS:
+                    liste, base = {'sprite': sprites, 'image': images, 'carte': cartes}[DESSINS[mot][1]], DESSINS[mot][2]
+                    if a[0] not in liste:
+                        faute(f'#{mot} : dessin « {a[0]} » inconnu ; connus : ' + (', '.join(liste) or 'aucun'))
+                    a, numero_usr, rend = a[1:], base + list(liste).index(a[0]), 'ZZ'
+                else:
+                    numero_usr, rend = DECOR[mot][1], 'ZZ'
+                    if mot in ('GENRE', 'TUILE'):
+                        rend, a = a[0], a[1:]
+                    elif mot == 'POSE':                       # nom d'une tuile, ou calcul
+                        a = [a[1], a[2], str((tuiles or {}).get(a[0], a[0]))]
+                o += ''.join(f'POKE {POSX + k},{v}:' for k, v in enumerate(a)) + f'{rend}=USR({numero_usr})'
             else:
-                faute(f'#{mot} inconnu : #SPRITE, #EFFACE, #IMAGE, #TRAME ou #TOUCHES')
+                faute(f'#{mot} inconnu : ' + ', '.join('#' + x for x in (*DESSINS, *DECOR, 'TRAME', 'TOUCHES')))
         o = f'{k} {o}'
         if len(o) > LIGNE:
             faute(f'ligne trop longue : {len(o)} caractères une fois traduite, {LIGNE} au plus')

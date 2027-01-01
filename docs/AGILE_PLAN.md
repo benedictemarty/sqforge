@@ -13,11 +13,18 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 | 1.5 Une erreur me mène à sa ligne | `test_chaine`, `test_atelier.js` |
 | 1.6 Je lance mon programme sans quitter l'atelier | `test_atelier.js` |
 
+## Itération 2, version 0.2.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.1a Je montre une carte de tuiles, plus grande que l'écran, et je la modifie en marche | `test_decor` : cartes au hasard comparées à un modèle, trois langages |
+| 2.1b Je dessine tuiles et cartes dans l'atelier | `test_dessin.js`, `test_atelier.js` |
+| 2.1c J'ai un exemple complet à imiter | `exemples/mine`, `test_decor` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |
 |---|---|
-| 2.1 Décors en tuiles et éditeur de cartes | jeux à plusieurs écrans |
 | 2.2 Musique à trois voies et éditeur de sons | la bibliothèque ne joue qu'une note à la fois |
 | 2.3 BASIC embarqué déjà traduit | démarrage plus rapide, mémoire du texte rendue |
 | 2.4 Fichiers de données sur la disquette | scores, niveaux |

@@ -4,6 +4,8 @@
 USRV    EQU $BC                 ; vecteur de USR dans SQLBasic
 POSX    EQU $E5F0               ; paramètres des dessins
 POSY    EQU $E5F1
+POSL    EQU $E5F2               ; largeur, ou tuile
+POSH    EQU $E5F3
 
 ; remplace « hkey » : touche dans A, Z = 0 ; B, X, Y, U gardés
 crochet PSHS X
@@ -32,7 +34,8 @@ cro_f   LDX lu
         PULS X,PC               ; LDA a mis Z à 0
 lu      FDB texte
 
-; USR(n) : 0 à 99, sprite n en POSX, POSY ; 100 à 199, son effacement ; 200, attend l'image suivante ; 201, touches ; 300 et plus, image
+; USR(n) : 0 à 99, sprite n en POSX, POSY ; 100 à 199, son effacement ; 200, attend l'image suivante ; 201, touches ;
+; 202, genre de la tuile sous un point ; 203, son numéro ; 204, retrace le décor ; 205, déplace la vue ; 206, pose une tuile ; 300 et plus, image ; 400 et plus, carte
 pont    PSHS X,Y,U
         LDX CSIZE               ; la taille des caractères et le trait appartiennent au moniteur
         PSHS X
@@ -41,29 +44,77 @@ pont    PSHS X,Y,U
         LDX DELTAX+2
         PSHS X
         CMPD #300
-        BHS pon_i
+        LBHS pon_i
         CMPB #200
-        BEQ pon_t
+        LBEQ pon_t
         CMPB #201
-        BEQ pon_c
+        LBEQ pon_c
         CMPD #200
-        BHS pon_0
+        BHS pon_d
         LDX #T_SPR
         CMPB #100
         BLO pon_s
         SUBB #100
         LDX #T_EFF
 pon_s   CMPB #NSPR
-        BHS pon_0
-        BSR pon_a
+        LBHS pon_0
+        LBSR pon_a
         JSR sprite
-        BRA pon_0
-pon_i   SUBD #300
+        LBRA pon_0
+pon_d   STB pon_q               ; décor
+        LDA POSL
+        STA tuile
+        STA large
+        LDA POSH
+        STA haute
+        LDA POSX
+        LDX #T_DEC
+pon_e   LDB ,X+                 ; cherche le numéro, puis va à son sous-programme
+        BEQ pon_0
+        CMPB pon_q
+        BEQ pon_j
+        LEAX 2,X
+        BRA pon_e
+pon_j   LDB POSY
+        JSR [,X]
+        TFR D,X                 ; réponse de tuile_en : numéro, genre
+        LDB pon_q
+        CMPB #203
+        BHI pon_0
+        BEQ pon_g
+        TFR X,D                 ; 202 : le genre est déjà dans B
+        BRA pon_h
+pon_g   TFR X,D
+        TFR A,B
+pon_h   CLRA
+        BRA pon_f
+T_DEC   FCB 202
+        FDB tuile_en
+        FCB 203
+        FDB tuile_en
+        FCB 204
+        FDB retrace
+        FCB 205
+        FDB vue_carte
+        FCB 206
+        FDB pose_tuile
+        FCB 0
+pon_q   RMB 1
+pon_i   CMPD #400
+        BHS pon_m
+        SUBD #300
         CMPD #NIMG
         BHS pon_0
         LDX #T_IMG
         BSR pon_a
         JSR image
+        BRA pon_0
+pon_m   SUBD #400
+        CMPD #NCAR
+        BHS pon_0
+        LDX #T_CAR
+        BSR pon_a
+        JSR montre_carte
         BRA pon_0
 pon_t   JSR trame
         BRA pon_0

@@ -38,6 +38,23 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     const png = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 20; c.height = 10; const x = c.getContext('2d'); x.fillStyle = '#f00'; x.fillRect(0, 0, 10, 10); return c.toDataURL().split(',')[1]; });
     await p.setInputFiles('#import', { name: 'été 1.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
     await journal('20 × 10'); a.equal(lit('dessins/ete1.img'), 'image ete1 20 10\n' + ('3'.repeat(10) + '.'.repeat(10) + '\n').repeat(10));
+    /* tuiles et carte : créer, dessiner, peindre la carte, la voir à l'écran */
+    const ajoute = async n => { await p.click('#ajouter'); await p.fill('#d-nom', n); await p.press('#d-nom', 'Enter'); await p.waitForSelector(`[data-f="dessins/${n}"][aria-current=true]`); };
+    await ajoute('sol.til'); await p.click('#sprite-neuf'); await p.fill('#nom', 'eau'); await p.press('#nom', 'Tab'); await p.fill('#genre', '7'); await p.press('#genre', 'Tab');
+    await p.click('#palette [data-c="4"]'); await p.click('[data-outil=pot]'); await p.click('#grille', { position: { x: 30, y: 30 } });
+    await ajoute('ile.map'); await p.click('#tuiles [data-c="A"]'); await p.click('[data-outil=plein]');
+    const k = await p.locator('#grille').boundingBox(), c = (x, y) => [k.x + x * 32 + 16, k.y + y * 32 + 16];
+    await p.mouse.move(...c(1, 1)); await p.mouse.down(); await p.mouse.move(...c(3, 2)); await p.mouse.up();
+    await p.click('#tuiles [data-c="#"]'); await p.click('[data-outil=crayon]'); await p.mouse.click(...c(0, 0)); await p.mouse.click(...c(2, 1), { button: 'right' });
+    if (process.env.CAPTURE) await p.screenshot({ path: process.env.CAPTURE.replace('.png', '-carte.png') });
+    await p.click('#enregistrer'); await p.waitForFunction(() => !document.getElementById('enregistrer').textContent.includes('•'));
+    a.match(lit('dessins/sol.til'), /\ntuile A eau 7\n(4{16}\n){16}$/);
+    a.equal(lit('dessins/ile.map'), 'carte ile sol 16 16\n#' + '.'.repeat(15) + '\n.A.A' + '.'.repeat(12) + '\n.AAA' + '.'.repeat(12) + '\n' + ('.'.repeat(16) + '\n').repeat(13));
+    fs.writeFileSync(path.join(d, 'DEMO/src/main.bas'), lit('src/main.bas').replace('30 X=', '25 #CARTE ile,0,255\n30 X='));
+    /* une carte large défile dans son cadre, sans passer sous l'émulateur */
+    await p.fill('#largeur', '60'); await p.click('#tailler');
+    a.ok(await p.evaluate(() => { const t = document.getElementById('toile'), r = x => x.getBoundingClientRect(); return t.scrollWidth > t.clientWidth && r(t).right <= r(document.getElementById('machine')).left; }));
+    await p.click('#defait'); await p.click('#enregistrer'); await p.waitForFunction(() => !document.getElementById('enregistrer').textContent.includes('•'));
     /* construire et lancer dans l'émulateur */
     await p.click('#lancer'); await journal('disquette :');
     const etat = await (await p.request.get(url + 'api/etat')).json();
@@ -47,7 +64,7 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
       await p.waitForTimeout(9000);
       if (process.env.CAPTURE) { await p.click('[data-f="dessins/sprites.spr"]'); await p.waitForTimeout(300); await p.screenshot({ path: process.env.CAPTURE }); }
       const bleus = await cadre.evaluate(() => { let n = 0; for (const c of document.querySelectorAll('canvas')) { const x = document.createElement('canvas'); x.width = c.width; x.height = c.height; const k = x.getContext('2d'); k.drawImage(c, 0, 0); const o = k.getImageData(0, 0, x.width, x.height).data; for (let i = 0; i < o.length; i += 4) if (o[i] < 60 && o[i + 1] > 200 && o[i + 2] > 200) n++; } return n; });
-      a.ok(bleus > 20, `balle absente de l'émulateur : ${bleus} points`);
+      a.ok(bleus > 1000, `carte absente de l'émulateur : ${bleus} points`);
     }
     a.deepEqual(fautes, []);
     console.log('atelier : OK' + (etat.emulateur ? '' : ', sans l\'émulateur web'));

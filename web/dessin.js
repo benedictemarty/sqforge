@@ -35,6 +35,29 @@ const Dessin = (() => {
   }
   const ecritImage = i => [`image ${i.nom} ${i.l} ${i.h}`, ...i.p.map(x => x.join(''))].join('\n') + '\n';
 
+  /* .til : « tuiles JEU COTE », puis « tuile SIGNE NOM GENRE » et ses lignes */
+  function litTuiles(texte) {
+    const t = texte.split(/\r?\n/).map(x => x.trim()).filter(x => x && x[0] !== ';'), m = /^tuiles (\S+) (8|16|32)$/.exec(t[0] || ''), r = { jeu: m && m[1], cote: m && +m[2], tuiles: [] };
+    if (!m) throw new Error('« tuiles NOM COTE » attendu');
+    for (let i = 1; i < t.length; i += r.cote + 1) {
+      const e = /^tuile ([!-:<-~]) ([A-Za-z0-9_]{1,24})(?: (\d{1,3}))?$/.exec(t[i]), p = t.slice(i + 1, i + 1 + r.cote);
+      if (!e || p.length !== r.cote || p.some(x => x.length !== r.cote || !/^[.0-9A-E]+$/.test(x))) throw new Error(`tuile incorrecte : ${t[i]}`);
+      r.tuiles.push({ signe: e[1], nom: e[2], genre: +(e[3] || 0), l: r.cote, h: r.cote, p: p.map(x => [...x]) });
+    }
+    if (!r.tuiles.length) throw new Error('aucune tuile');
+    return r;
+  }
+  const ecritTuiles = r => [`tuiles ${r.jeu} ${r.cote}`, ...r.tuiles.flatMap(t => [`tuile ${t.signe} ${t.nom} ${t.genre}`, ...t.p.map(x => x.join(''))])].join('\n') + '\n';
+  /* premier signe libre pour une nouvelle tuile : tout l'ASCII visible, sauf « ; » */
+  const signeLibre = l => [...'.#ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!"$%&\'()*+,-/:<=>?@[\\]^_`{|}~'].find(c => !l.some(t => t.signe === c));
+
+  function litCarte(texte) {
+    const t = texte.split(/\r?\n/).map(x => x.trim()).filter(x => x && x[0] !== ';'), m = /^carte (\S+) (\S+) (\d+) (\d+)$/.exec(t[0] || '');
+    if (!m || t.length - 1 !== +m[4] || t.slice(1).some(x => x.length !== +m[3])) throw new Error('carte incorrecte');
+    return { nom: m[1], jeu: m[2], l: +m[3], h: +m[4], p: t.slice(1).map(x => [...x]) };
+  }
+  const ecritCarte = c => [`carte ${c.nom} ${c.jeu} ${c.l} ${c.h}`, ...c.p.map(x => x.join(''))].join('\n') + '\n';
+
   const pose = (p, x, y, c) => { if (y >= 0 && y < p.length && x >= 0 && x < p[0].length) p[y][x] = c; };
   function ligne(p, x0, y0, x1, y1, c) {
     const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
@@ -66,7 +89,7 @@ const Dessin = (() => {
       pile.push([u + 1, v], [u - 1, v], [u, v + 1], [u, v - 1]);
     }
   }
-  const taille = (p, l, h) => vide(l, h).map((r, y) => r.map((_, x) => (p[y] && p[y][x]) || '.'));
+  const taille = (p, l, h, fond = '.') => vide(l, h).map((r, y) => r.map((_, x) => (p[y] && p[y][x]) || fond));
   const miroirh = p => p.map(x => x.slice().reverse());
   const miroirv = p => p.slice().reverse().map(x => x.slice());
   const tourne = p => p[0].map((_, x) => p.map(r => r[x]).reverse());          /* quart de tour à droite */
@@ -76,6 +99,6 @@ const Dessin = (() => {
     for (let i = 0; i < 15; i++) { const [a, e, f] = couleurs[i], n = (a - r) ** 2 + (e - v) ** 2 + (f - b) ** 2; if (n < d) { d = n; m = i; } }
     return m === 7 ? '.' : SIGNES[m];
   };
-  return { SIGNES, vide, copie, litSprites, ecritSprites, litImage, ecritImage, ligne, rectangle, disque, pot, taille, miroirh, miroirv, tourne, decale, proche };
+  return { SIGNES, vide, copie, litSprites, ecritSprites, litImage, ecritImage, litTuiles, ecritTuiles, signeLibre, litCarte, ecritCarte, ligne, rectangle, disque, pot, taille, miroirh, miroirv, tourne, decale, proche };
 })();
 if (typeof module !== 'undefined') module.exports = Dessin;

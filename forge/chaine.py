@@ -30,8 +30,7 @@ def lettres(tmp):
 
 
 def fait_asm(p, tmp):
-    s, sprites, images, _ = dessin.prepare(p, tmp)
-    (tmp / 'dessins.inc').write_text(s, encoding='utf-8')
+    (tmp / 'dessins.inc').write_text(dessin.prepare(p, tmp).source, encoding='utf-8')
     lettres(tmp)
     m, sym = assemble(p.sources[0], tmp, 'programme', dossiers=[p.dossier / 'src'])
     if 'depart' not in sym:
@@ -65,32 +64,35 @@ def en_haut(texte, tmp, nom, haut, dossiers=()):
 
 def fait_c(p, tmp):
     cmoc, env = compilateur_c()
-    s, _, _, noms = dessin.prepare(p, tmp)
+    d = dessin.prepare(p, tmp)
+    noms = set(d.noms)
     lettres(tmp)
-    base, biblio, sym = en_haut('        INCLUDE "adresses.inc"\n        ORG @BASE@\n' + s + ''.join(
-        f'        INCLUDE "{n}.inc"\n' for n in ('petit', 'image', 'sprites', 'outils')), tmp, 'biblio', HAUT)
+    base, biblio, sym = en_haut('        INCLUDE "adresses.inc"\n        ORG @BASE@\n' + d.source + ''.join(
+        f'        INCLUDE "{n}.inc"\n' for n in ('petit', 'image', 'decor', 'sprites', 'outils')), tmp, 'biblio', HAUT)
     (tmp / 'dessins.h').write_text(''.join(
-        f'#define {n} {sym[n]}\n' if re.search(r'_[lh]$', n) else f'#define {n} ((const octet *)0x{sym[n]:04X})\n'
-        for n in noms if n in sym), encoding='utf-8')
+        f'#define {n} {sym[n]}\n' if re.search(r'_[lh]$', n) else f'#define {n} ((octet *)0x{sym[n]:04X})\n'
+        for n in d.noms if n in sym) + ''.join(f'#define {n} {v}\n' for n, v in d.tuiles.items()), encoding='utf-8')
     (tmp / 'adresses.h').write_text(''.join(
-        f'#define A_{n} 0x{v:04X}\n' for n, v in sym.items() if re.fullmatch(r'[a-z]\w*', n) and n not in noms), encoding='utf-8')
+        f'#define A_{n} 0x{v:04X}\n' for n, v in sym.items() if re.fullmatch(r'[a-z]\w*', n) and n not in noms and n not in d.tuiles), encoding='utf-8')
     sortie = tmp / 'programme.bin'
     lance(cmoc, '--void-target', '--raw', f'--org={BASE:X}', f'--limit={base:X}', '--initial-s=DF00', '-i', f'--intdir={tmp}',
           f'-I{tmp}', f'-I{BIBLIO / "c"}', f'-I{p.dossier / "src"}', '-o', sortie, *p.sources, BIBLIO / 'c/squale.c',
           env=env, cwd=p.dossier)
-    d = sortie.read_bytes()
-    return Programme([(BASE, d), (base, biblio)], BASE)
+    return Programme([(BASE, sortie.read_bytes()), (base, biblio)], BASE)
 
 
 def fait_basic(p, tmp):
-    s, sprites, images, _ = dessin.prepare(p, tmp)
+    d = dessin.prepare(p, tmp)
+    sprites, images = d.sprites, d.images
     if len(sprites) > 100:
         raise Erreur('BASIC : cent sprites au plus')
+    if len(images) > 100:
+        raise Erreur('BASIC : cent images au plus')
     try:
         texte = p.sources[0].read_text(encoding='utf-8')
     except UnicodeDecodeError:
         raise Erreur(f'src/{p.sources[0].name} : fichier illisible, UTF-8 attendu') from None
-    lignes = basic.traduit(texte, sprites, images, p.sources[0].name)
+    lignes = basic.traduit(texte, sprites, images, p.sources[0].name, d.cartes, d.tuiles)
     basic.verifie(lignes, p.sources[0].name)
     (tmp / 'programme.bas').write_text(''.join(t + '\n' for _, t in lignes), encoding='ascii')
     sq = {n: int(v, 16) for n, v in re.findall(r'^(\w+) EQU \$(\w+)', (BIBLIO / 'basic/sqlbasic.sym').read_text(), re.M)}
@@ -102,11 +104,11 @@ def fait_basic(p, tmp):
     frappe = ''.join(t + '\r' for _, t in lignes).encode('ascii') + b'RUN\r'
     base, haut, sym = en_haut(
         '        INCLUDE "adresses.inc"\n'
-        f'HKEY    EQU ${sq["hkey"]:04X}\nHPUTC   EQU ${sq["hputc"]:04X}\nNSPR    EQU {len(sprites)}\nNIMG    EQU {len(images)}\n'
+        f'HKEY    EQU ${sq["hkey"]:04X}\nHPUTC   EQU ${sq["hputc"]:04X}\nNSPR    EQU {len(sprites)}\nNIMG    EQU {len(images)}\nNCAR    EQU {len(d.cartes)}\n'
         '        ORG @BASE@\n        INCLUDE "pont.inc"\n'
         f'avant_k\n{dessin.fcb(b[k:k + 3])}avant_p\n{dessin.fcb(b[e:e + 3])}'
-        + table('T_SPR', sprites) + table('T_EFF', sprites, '_e') + table('T_IMG', images) + s
-        + 'texte\n' + dessin.fcb(frappe) + 'textef\n        INCLUDE "image.inc"\n        INCLUDE "sprites.inc"\n        INCLUDE "outils.inc"\n',
+        + table('T_SPR', sprites) + table('T_EFF', sprites, '_e') + table('T_IMG', images) + table('T_CAR', d.cartes) + d.source
+        + 'texte\n' + dessin.fcb(frappe) + 'textef\n        INCLUDE "image.inc"\n        INCLUDE "decor.inc"\n        INCLUDE "sprites.inc"\n        INCLUDE "outils.inc"\n',
         tmp, 'pont', basic.POSX, dossiers=[BIBLIO / 'basic'])
     if PASSAGE + len(haut) > HAUT:
         raise Erreur(f'programme et dessins trop gros : {len(haut)} octets, {HAUT - PASSAGE} au plus')

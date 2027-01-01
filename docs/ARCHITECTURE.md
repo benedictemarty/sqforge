@@ -9,7 +9,7 @@ source + dessins --> Programme (morceaux de mémoire, lancement) --> cartouche .
 | Fichier | Rôle |
 |---|---|
 | `forge/projet.py` | `sqforge.toml`, modèles |
-| `forge/dessin.py` | `.spr` par `outils/sprites.c`, `.img`, import |
+| `forge/dessin.py` | `.spr` et `.til` par `outils/sprites.c`, `.img`, `.map`, import |
 | `forge/chaine.py` | un chemin par langage, qui rend un `Programme` |
 | `forge/basic.py` | raccourcis `#`, contrôle du texte |
 | `forge/supports.py` | un `Programme` vers chaque support |
@@ -21,6 +21,8 @@ source + dessins --> Programme (morceaux de mémoire, lancement) --> cartouche .
 **Disquette.** `amorce.asm`, dans le premier secteur, charge le fichier `.CMD` avec un tampon en `$BE00`. D'où les zones que `Programme.evite` interdit. Le DOS n'est pas chargé.
 
 **C.** Bibliothèque et dessins sont assemblés en un bloc qui finit en `$BDFF`. Son adresse dépend de sa taille : premier assemblage pour la mesurer, second à sa place (`en_haut`). Les adresses passent au C par `adresses.h` et `dessins.h`, écrits à chaque fois.
+
+**Décors.** Une carte est une suite de numéros de tuiles, modifiable en mémoire. Chaque tuile a deux listes de traits, dessin et effacement, faites par `outils/sprites.c` : `vue_carte` et `pose_tuile` effacent l'ancienne puis tracent la nouvelle, et seulement si elles diffèrent. Le côté est une puissance de deux, pour diviser par décalages.
 
 **BASIC.** L'image de SQLBasic est modifiée en trois endroits, trouvés par sa table de symboles :
 - `hinit` : le haut de la mémoire descend sous le bloc du texte et des dessins ;

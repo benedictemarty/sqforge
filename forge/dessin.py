@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: EUPL-1.2
-"""Dessins : sprites (.spr, convertis par outils/sprites.c) et images (.img, convertis ici)."""
+"""Dessins : sprites (.spr) et tuiles (.til), convertis par outils/sprites.c ; images (.img) et cartes (.map), converties ici."""
 import re
+from dataclasses import dataclass, field
 from pathlib import Path
 
-from .commun import Erreur, lance, outil
+from .commun import BIBLIO, Erreur, lance, outil
 
 SIGNES = '0123456789ABCDE'
 COULEURS = [(255, 255, 255), (255, 255, 0), (255, 0, 255), (255, 0, 0), (0, 255, 255), (0, 255, 0), (0, 0, 255), (0, 0, 0),
@@ -63,27 +64,132 @@ def fcb(octets, par=24):
     return ''.join('        FCB ' + ','.join(f'${v:02X}' for v in octets[i:i + par]) + '\n' for i in range(0, len(octets), par))
 
 
+def _lignes(f):
+    try:
+        t = Path(f).read_text(encoding='utf-8').splitlines()
+    except UnicodeDecodeError:
+        raise Erreur(f'{Path(f).name} : ce n\'est pas un fichier texte') from None
+    return [(n, x.strip()) for n, x in enumerate(t, 1) if x.strip() and not x.lstrip().startswith(';')]
+
+
+def lit_tuiles(f):
+    """.til : « tuiles JEU COTE », puis pour chaque tuile « tuile SIGNE NOM [GENRE] » et COTE lignes. Rend (jeu, côté, [(signe, nom, genre, lignes)])."""
+    f, t = Path(f), _lignes(f)
+    m = re.fullmatch(rf'tuiles ({NOM}) (8|16|32)', t[0][1]) if t else None
+    if not m:
+        raise Erreur(f'{f.name} : première ligne « tuiles NOM COTE » attendue, avec un côté de 8, 16 ou 32')
+    jeu, cote, r, i = m[1], int(m[2]), [], 1
+    while i < len(t):
+        n, x = t[i]
+        m = re.fullmatch(r'tuile ([!-:<-~]) ([A-Za-z0-9_]{1,24})(?: (\d{1,3}))?', x)
+        if not m or int(m[3] or 0) > 255:
+            raise Erreur(f'{f.name}:{n} : « tuile SIGNE NOM GENRE » attendu, avec un genre de 0 à 255')
+        p = [y for _, y in t[i + 1:i + 1 + cote]]
+        if len(p) != cote or any(len(y) != cote or y.strip('.' + SIGNES) for y in p):
+            raise Erreur(f'{f.name}:{n} : tuile {m[2]} : {cote} lignes de {cote} signes attendues, « . » ou 0 à E')
+        if any(m[1] == a or m[2] == b for a, b, _, _ in r):
+            raise Erreur(f'{f.name}:{n} : signe ou nom employé deux fois')
+        r.append((m[1], m[2], int(m[3] or 0), p))
+        i += 1 + cote
+    if not r:
+        raise Erreur(f'{f.name} : aucune tuile')
+    return jeu, cote, r
+
+
+def lit_carte(f, jeux):
+    """.map : « carte NOM JEU LARGEUR HAUTEUR », puis les lignes, un signe par tuile. Rend (nom, jeu, largeur, hauteur, octets)."""
+    f, t = Path(f), _lignes(f)
+    m = re.fullmatch(rf'carte ({NOM}) ({NOM}) (\d+) (\d+)', t[0][1]) if t else None
+    if not m:
+        raise Erreur(f'{f.name} : première ligne « carte NOM TUILES LARGEUR HAUTEUR » attendue')
+    nom, jeu, l, h = m[1], m[2], int(m[3]), int(m[4])
+    if jeu not in jeux:
+        raise Erreur(f'{f.name} : tuiles « {jeu} » inconnues ; connues : ' + (', '.join(jeux) or 'aucunes'))
+    if not (1 <= l <= 255 and 1 <= h <= 255):
+        raise Erreur(f'{f.name} : 255 tuiles de côté au plus')
+    if len(t) - 1 != h:
+        raise Erreur(f'{f.name} : {len(t) - 1} lignes, {h} annoncées')
+    signes, o = {s: i for i, (s, *_) in enumerate(jeux[jeu])}, bytearray()
+    for n, x in t[1:]:
+        if len(x) != l:
+            raise Erreur(f'{f.name}:{n} : {len(x)} signes, {l} annoncés')
+        for s in x:
+            if s not in signes:
+                raise Erreur(f'{f.name}:{n} : « {s} » n\'est pas une tuile de {jeu}')
+            o.append(signes[s])
+    return nom, jeu, l, h, bytes(o)
+
+
+@dataclass
+class Dessins:
+    source: str = ''                                          # assembleur
+    sprites: list = field(default_factory=list)
+    images: list = field(default_factory=list)
+    cartes: list = field(default_factory=list)
+    tuiles: dict = field(default_factory=dict)                # JEU_TUILE : numéro
+    noms: list = field(default_factory=list)                  # adresses utiles au C
+
+
+def _convertit(f, sortie, origine):
+    try:
+        lance(outil('sprites'), f, sortie)
+    except Erreur as e:
+        raise Erreur(f'dessins/{origine} : {e}') from None
+    return sortie.read_text(encoding='utf-8') + '\n'
+
+
+def _prepare_tuiles(f, n, tmp, d, jeux):
+    jeu, cote, t = lit_tuiles(f)
+    if jeu in jeux:
+        raise Erreur(f'dessins : tuiles « {jeu} » définies deux fois')
+    # le noir est le fond : l'effacement s'en charge, et le tracé est plus court
+    traces = {i: [x.replace('7', '.') for x in p] for i, (_, _, _, p) in enumerate(t) if any(x.strip('.7') for x in p)}
+    if traces:
+        s = tmp / f'{f.stem}.til.spr'
+        s.write_text('fond 7\n' + ''.join(f'sprite til{n}_{i} {cote} {cote}\n' + '\n'.join(p) + '\n' for i, p in traces.items()), encoding='utf-8')
+        d.source += _convertit(s, tmp / f'{f.stem}.til.inc', f.name)
+    d.source += (f'{jeu}\n        FCB {cote.bit_length() - 1},{len(t)}\n        FDB til{n}_genres\n'
+                 + ''.join(f'        FDB til{n}_{i},til{n}_{i}_e\n' if i in traces else f'        FDB til{n}_vide,til{n}_vide\n' for i in range(len(t)))
+                 + f'til{n}_vide\n        FCB 0\ntil{n}_genres\n' + fcb(bytes(g for _, _, g, _ in t))
+                 + ''.join(f'{jeu}_{nom} EQU {i}\n' for i, (_, nom, _, _) in enumerate(t)))
+    d.tuiles.update({f'{jeu}_{nom}': i for i, (_, nom, _, _) in enumerate(t)})
+    jeux[jeu] = t
+
+
+def reserves():
+    """Noms déjà pris par la bibliothèque."""
+    r = {'debut', 'fin', 'depart', 'main'}
+    for f in (BIBLIO / 'asm').glob('*.inc'):
+        r.update(re.findall(r'^([A-Za-z]\w*)', f.read_text(encoding='utf-8'), re.M))
+    r.update(re.findall(r'^[a-z]\w* \**(\w+)\(', (BIBLIO / 'c/squale.h').read_text(encoding='utf-8'), re.M))
+    return r
+
+
 def prepare(projet, dossier):
-    """Convertit tous les dessins. Rend (source assembleur, noms des sprites, noms des images, noms utiles au C)."""
-    source, sprites, images, noms = '', [], [], []
+    """Convertit tous les dessins du projet."""
+    d, jeux = Dessins(), {}
     for f in projet.dessins('.spr'):
-        s = dossier / (f.stem + '.spr.inc')
-        try:
-            lance(outil('sprites'), f, s)
-        except Erreur as e:
-            raise Erreur(f'dessins/{f.name} : {e}') from None
-        source += s.read_text(encoding='utf-8') + '\n'
-        sprites += re.findall(rf'^sprite ({NOM}) \d+ \d+\s*$', f.read_text(encoding='utf-8'), re.M)
-        noms += re.findall(r'^([A-Za-z]\w*)\s', s.read_text(encoding='utf-8'), re.M)
+        s = _convertit(f, dossier / (f.stem + '.spr.inc'), f.name)
+        d.source += s
+        d.sprites += re.findall(rf'^sprite ({NOM}) \d+ \d+\s*$', f.read_text(encoding='utf-8'), re.M)
+        d.noms += re.findall(r'^([A-Za-z]\w*)\s', s, re.M)
     for f in projet.dessins('.img'):
         nom, lignes = lit_image(f)
-        source += f'{nom}\n' + fcb(code_image(lignes))
-        images.append(nom)
-        noms.append(nom)
-    double = {n for n in sprites + images if (sprites + images).count(n) > 1}
-    if double:
+        d.source += f'{nom}\n' + fcb(code_image(lignes))
+        d.images.append(nom)
+    for n, f in enumerate(projet.dessins('.til')):
+        _prepare_tuiles(f, n, dossier, d, jeux)
+    for f in projet.dessins('.map'):
+        nom, jeu, l, h, o = lit_carte(f, jeux)
+        d.source += f'{nom}\n        FCB {l},{h}\n        FDB {jeu}\n' + fcb(o)
+        d.cartes.append(nom)
+    d.noms += d.images + d.cartes
+    tous = d.sprites + d.images + d.cartes + list(jeux) + list(d.tuiles)
+    if double := {n for n in tous if tous.count(n) > 1}:
         raise Erreur('dessins : nom employé deux fois : ' + ', '.join(sorted(double)))
-    return source, sprites, images, noms
+    if pris := reserves().intersection(tous):
+        raise Erreur('dessins : nom réservé à la bibliothèque, en choisir un autre : ' + ', '.join(sorted(pris)))
+    return d
 
 
 def importe(source, sortie, nom=None, largeur=None, hauteur=None, fond=True):

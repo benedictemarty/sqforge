@@ -4,7 +4,9 @@ Forge logicielle pour le Squale d'Apollo 7 (6809, 1984) : écrire en **assembleu
 
 ![L'atelier : dessin d'un sprite, et le programme dans l'émulateur](docs/atelier.png)
 
-**Version 0.1.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
+![L'éditeur de cartes, et l'exemple « mine » en marche](docs/carte.png)
+
+**Version 0.2.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
@@ -37,6 +39,7 @@ ou en ligne de commande :
 |---|---|---|
 | `exemples/vitrine` | assembleur | image, disque, polygone, petites lettres, sprite sans clignotement, son |
 | `exemples/cueille` | C | un petit jeu complet : collisions, points, temps |
+| `exemples/mine` | C | un décor en tuiles de deux écrans, murs, objets |
 | `exemples/etoiles` | BASIC | un vaisseau au clavier |
 
 ## Documents

@@ -8,6 +8,9 @@ P="python3 -m pytest -q -p no:cacheprovider"
 part unites $P tests/test_unites.py
 part serveur $P tests/test_serveur.py
 part biblio $P tests/test_biblio.py
+part decor-hasard1 $P tests/test_decor.py -k "hasard and (0 or 1 or 2 or 3)"
+part decor-hasard2 $P tests/test_decor.py -k "hasard and not (0 or 1 or 2 or 3)"
+part decor-jeu $P tests/test_decor.py -k "not hasard"
 part fautes $P tests/test_chaine.py -k fautes
 part chaine-asm $P tests/test_chaine.py -k "(support or saine) and asm"
 part chaine-basic $P tests/test_chaine.py -k "(support or saine) and basic"
