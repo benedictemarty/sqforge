@@ -14,7 +14,7 @@ part() {
 }
 forme() { l=$(gofmt -l cmd internal ./*.go) && [ -z "$l" ] && go vet ./... && echo OK && return; echo "à passer par gofmt : $l"; return 1; }
 part forme forme
-part forge go test -count=1 ./...
+part forge go test -count=1 -p "$max" -parallel "$max" ./...
 part dessin node --test tests/test_dessin.js
 part langues node --test tests/test_langues.js
 part valeurs node --test tests/test_valeurs.js
