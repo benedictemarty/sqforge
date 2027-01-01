@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: EUPL-1.2
 # make : sqforge, un seul exécutable | make cmoc : compilateur C | make tests | make atelier | make exemples | make clean
+# make machine : refait web/coeur.js et web/coeur.wasm depuis Phosquale (Emscripten)
 # make executables : Linux, Windows et macOS, dans build/executables | make editeur : refait web/codemirror.js (npm)
 CC ?= cc
 GO := CGO_ENABLED=0 go build -trimpath -ldflags="-s -w"
@@ -10,7 +11,7 @@ CMVER := 0.1.103
 CMSUM := d55f1eb6807eaeb6e163ed441fec60eca0bd60148e472e7b5b9fe4332cb040ab
 C := $(CURDIR)/build/cmoc
 
-.PHONY: all executables $(CIBLES) editeur cmoc tests atelier exemples clean
+.PHONY: all executables $(CIBLES) editeur machine cmoc tests atelier exemples clean
 .DELETE_ON_ERROR:
 all:
 	$(GO) -o sqforge ./cmd/sqforge
@@ -57,3 +58,10 @@ build/phosquale/%.o: $(PHOSQUALE)/%.c
 	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -c -o $@ $<
 build/pilote: tests/pilote.c $(COEURO)
 	$(CC) -O2 -std=c11 -D_GNU_SOURCE -w -I$(PHOSQUALE)/include -o $@ $^ -lm -lpthread
+
+# machine de l'atelier : web/coeur.js et web/coeur.wasm sont dans le dépôt ; à refaire pour suivre Phosquale, depuis une version validée
+EMCC ?= $(or $(shell command -v emcc),$(HOME)/emsdk/upstream/emscripten/emcc)
+machine:
+	$(MAKE) -C $(PHOSQUALE) build/moniteur.c build/charset.c
+	$(EMCC) -O2 -std=c11 -D_GNU_SOURCE -I$(PHOSQUALE)/include -Wall -Wextra -o web/coeur.js outils/machine/machine.c $(addprefix $(PHOSQUALE)/,$(COEUR)) -lm -sMODULARIZE -sEXPORT_NAME=Coeur -sENVIRONMENT=web \
+	  -sALLOW_MEMORY_GROWTH -sDYNAMIC_EXECUTION=0 -sFORCE_FILESYSTEM -sEXPORTED_RUNTIME_METHODS=ccall,FS,HEAPU8,HEAP16,UTF8ToString

@@ -18,6 +18,7 @@
   <button id="construire" title="Ctrl+B">Construire</button>
   <label>Lancer par <select id="support"><option>cartouche</option><option>cassette</option><option>disquette</option></select></label>
   <button id="lancer" class="fort" title="Ctrl+Entrée">Lancer</button>
+  <button id="deboguer" title="Ctrl+Maj+Entrée : s'arrête à la première ligne">Déboguer</button>
 </header>
 <main>
   <nav aria-label="Fichiers">
@@ -128,7 +129,17 @@
     </div>
   </section>
   <aside id="machine">
-    <iframe id="emu" title="Émulateur Phosquale" allow="autoplay; gamepad"></iframe>
+    <div class="barre" id="m-barre" role="toolbar" aria-label="Machine">
+      <button id="m-marche" title="F8">Continuer</button><button id="m-ligne" title="F10 : exécute la ligne, sous-programmes compris">Ligne</button><button id="m-entre" title="F11 : ligne suivante, en entrant dans les sous-programmes">Entrer</button><button id="m-sort" title="Maj+F11 : jusqu'au retour du sous-programme">Sortir</button><button id="m-instr" title="Une instruction du 6809">Instruction</button><button id="m-coupe" title="Éteindre la machine">Éteindre</button>
+    </div>
+    <div id="m-cadre"><canvas id="ecran" width="256" height="256" tabindex="0" aria-label="Écran du Squale ; cliquer pour lui donner le clavier"></canvas></div>
+    <output id="m-etat">Machine éteinte</output>
+    <div id="m-debogue" hidden>
+      <details open id="m-variables"><summary>Variables</summary><div><table><tbody id="m-vars"></tbody></table></div></details>
+      <details open id="m-appels"><summary>Appels</summary><div id="m-pile"></div></details>
+      <details id="m-6809"><summary>Registres et code</summary><div><p id="m-reg"></p><pre id="m-code"></pre></div></details>
+      <details id="m-memoire"><summary>Mémoire</summary><div><form id="m-ou" class="barre"><label>À partir de <input id="m-adr" size="9" value="$1000" spellcheck="false" title="Adresse comme $1000, registre ou nom"></label><button>Voir</button><button type="button" id="m-avant" aria-label="Page précédente">▲</button><button type="button" id="m-apres" aria-label="Page suivante">▼</button></form><pre id="m-vidage"></pre></div></details>
+    </div>
     <p id="liens"></p>
   </aside>
 </main>
@@ -143,6 +154,10 @@
 <script src="langues.js"></script>
 <script src="code.js"></script>
 <script src="onglets.js"></script>
+<script src="coeur.js"></script>
+<script src="valeurs.js"></script>
+<script src="machine.js"></script>
+<script src="debogue.js"></script>
 <script src="atelier.js"></script>
 </body>
 </html>

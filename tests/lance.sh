@@ -9,10 +9,12 @@ part forme forme
 part forge go test -count=1 ./...
 part dessin node --test tests/test_dessin.js
 part langues node --test tests/test_langues.js
+part valeurs node --test tests/test_valeurs.js
 part son node --test tests/test_son.js
 part code node tests/test_code.js
 part atelier node tests/test_atelier.js
 part onglets node tests/test_onglets.js
+for l in asm c basic; do part debogue-$l node tests/test_debogue.js $l; done
 wait
 r=0
 for c in "$t"/*.code; do

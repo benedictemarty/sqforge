@@ -15,7 +15,9 @@ source + dessins --> Programme (morceaux de mémoire, lancement) --> cartouche .
 | `internal/forge/chaine.go` | un chemin par langage, qui rend un `Programme` |
 | `internal/forge/basic.go` | raccourcis `#`, contrôle du texte |
 | `internal/forge/supports.go` | un `Programme` vers chaque support |
+| `internal/forge/reperes.go` | des adresses vers les lignes et les variables, pour le débogueur |
 | `internal/forge/serveur.go`, `aide.go`, `web/` | atelier |
+| `outils/machine/machine.c` | commandes du débogueur autour du cœur de Phosquale ; donne `web/coeur.js` et `web/coeur.wasm` |
 | `internal/asm`, `sprites`, `cassette`, `disque` | assembleur 6809, listes de traits, bandes, disquettes FLEX |
 | `internal/sqlbasic` | 6809 simulé, pour taper le programme dans SQLBasic |
 
@@ -34,6 +36,12 @@ Aucun programme extérieur n'est lancé, sauf CMOC pour le C et Phosquale pour `
 **Éditeur de code.** CodeMirror 6 est embarqué (`web/codemirror.js`, fait par `make editeur` depuis `outils/editeur`) : l'atelier ne demande rien au réseau. `aide.go` lit noms et explications dans `squale.h`, `biblio/asm` et `dessins/` : rien n'est recopié, sauf les explications des instructions du 6809. `essaie` compile une copie du projet dans un dossier temporaire pour signaler les fautes pendant la frappe. Dans `web/atelier.js`, chaque ouverture porte un numéro (`tour`) : si une autre commence pendant l'attente du serveur, elle s'arrête.
 
 **Onglets.** `web/onglets.js` ne connaît que la liste des noms, gardée par projet dans le navigateur. `atelier.js` n'a qu'une ressource ouverte à la fois : en la quittant, il l'enregistre, puis `retient` son état (`gardes`) avec le texte du fichier ; en revenant, cet état ne sert que si le fichier a toujours ce texte. Une ouverture recommence si l'ancienne ressource a été retouchée pendant l'attente du serveur, et un enregistrement attend la fin du précédent.
+
+**Machine et débogueur.** `make machine` compile le cœur de Phosquale et `outils/machine/machine.c` en WebAssembly ; le résultat est dans le dépôt, et se refait depuis une version validée de Phosquale. Une table de 65536 drapeaux dit, pour chaque adresse, si elle commence une ligne, porte un point d'arrêt ou est surveillée ; `arret` la consulte avant chaque instruction. `web/machine.js` tient l'écran, le son et le clavier ; `web/debogue.js`, le panneau ; `web/valeurs.js` lit une valeur selon son type.
+La construction écrit `build/tmp/reperes.json` (`reperes.go`) :
+- assembleur : l'adresse de chaque ligne, rendue par `internal/asm` ; une étiquette de données est une variable ;
+- C : les listes de CMOC (`* Line`, `* FUNCTION`, décalages par rapport à U) et la carte de l'éditeur de liens. Changer de version de CMOC peut changer ces textes : `reperes_test.go` le verrait ;
+- BASIC : l'adresse de chaque ligne traduite et la table des symboles. L'arrêt se fait à `goline` de SQLBasic, avec l'adresse de la ligne dans X ; la profondeur des `GOSUB` se compte dans sa pile de contrôle, dont les tailles de cadres sont recopiées dans `profondeur`.
 
 **BASIC.** Pendant la construction, le 6809 simulé tape le source dans SQLBasic. La forge relève ensuite le programme traduit, la table des symboles et leurs trois pointeurs : ce que `CSAVE` mettrait sur une cassette. L'image de SQLBasic est modifiée en trois endroits, trouvés par sa table de symboles :
 - `hinit` : le haut de la mémoire descend sous le bloc des dessins ; la frappe simulée se fait déjà avec cette valeur, car les symboles sont rangés dessous et le programme contient leurs adresses ;

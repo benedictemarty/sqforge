@@ -31,7 +31,7 @@ sources = ["src/main.c", "src/niveaux.c"]     # facultatif ; plusieurs en C seul
 
 `./sqforge atelier [-d DOSSIER] [-p PORT]`. Il n'est ouvert qu'à cet ordinateur. Les projets sont dans `projets/`, à côté de l'exécutable, ou dans DOSSIER.
 
-**Ctrl+S** enregistre, **Ctrl+B** construit, **Ctrl+Entrée** lance. Construire enregistre d'abord. À la première erreur, l'atelier montre la ligne.
+**Ctrl+S** enregistre, **Ctrl+B** construit, **Ctrl+Entrée** lance, **Ctrl+Maj+Entrée** débogue. Construire enregistre d'abord. À la première erreur, l'atelier montre la ligne.
 
 ### Le projet
 
@@ -70,12 +70,32 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 - **Renuméroter** (BASIC) : de dix en dix, `GOTO`, `GOSUB`, `THEN`, `ELSE`, `RESTORE` et `RESUME` compris. Refusé si un renvoi vise une ligne absente.
 - **Assembleur** : Tab va à la colonne suivante, Entrée revient en colonne 8 ; une instruction inconnue est en rouge.
 
+### La machine et le débogueur
+
+**Lancer** démarre le programme dans la machine de l'atelier, à droite. Un clic sur l'écran lui donne le clavier. Manette : celle du PC, ou le pavé numérique (8, 2, 4, 6 ; 0 pour tirer). **Déboguer** démarre de même, mais s'arrête à la première ligne.
+
+| Geste ou touches | Effet |
+|---|---|
+| clic dans la marge de l'éditeur ; F9 | poser ou ôter un point d'arrêt, même en marche ; retenus avec le projet |
+| F8 | continuer ; ou pause, à la prochaine ligne du programme |
+| F10 « Ligne » | exécuter la ligne, sous-programmes compris |
+| F11 « Entrer » | ligne suivante, en entrant dans les sous-programmes |
+| Maj+F11 « Sortir » | aller jusqu'au retour du sous-programme |
+| « Instruction » | une instruction du 6809 |
+
+- **Variables** : celles du programme, avec leur valeur selon leur type, et en C celles de la fonction en cours. Ce qui a changé est en jaune. À l'arrêt, la souris sur un nom du source montre aussi sa valeur.
+- **surveiller** arrête le programme dès que la variable change.
+- **Appels** : les sous-programmes en cours, relevés dans la pile ; un clic mène à la ligne. Un appel par une adresse calculée (`JSR ,X`) n'y est pas.
+- **Registres et code**, **Mémoire** : à partir d'une adresse (`$1000`), d'un registre ou d'un nom.
+
+Un point d'arrêt sur une ligne sans code vaut pour la ligne suivante qui en a. Une ligne `for` du C n'arrête qu'à l'entrée de la boucle. En BASIC, l'arrêt se fait au début d'une ligne numérotée ou non, pas entre deux `:`. Si le source change pendant la marche, les lignes montrées peuvent être décalées jusqu'au lancement suivant. Les routines de la bibliothèque ne se parcourent qu'instruction par instruction.
+
 ### Les dessins
 
 - **Sprites** : crayon, ligne, cadre, rectangle, disque, pot, pipette ; bouton droit : gomme. À l'enregistrement, la durée de chaque tracé s'affiche, en cycles ; une image en compte environ 17 500.
 - **Tuiles et cartes** : *Ajouter un fichier* `decors.til`, puis `niveau.map`. Dans une carte, choisir une tuile et peindre avec les mêmes outils ; le bouton droit remet la première tuile du jeu. Les traits jaunes marquent les limites d'un écran.
 - **Importer une image** : PNG, JPEG… ramenés à 256 points et aux 15 couleurs du Squale. Le noir devient transparent. En ligne de commande : `./sqforge importer photo.png dessins/titre.img -l 128`, pour un PNG, un JPEG ou un GIF.
-- **Cassette** : dans l'émulateur, taper `E`.
+- **Cassette** : l'atelier tape `E` tout seul ; dans Phosquale, le taper.
 - Un fichier retiré va dans `build/corbeille`.
 
 ## Écran

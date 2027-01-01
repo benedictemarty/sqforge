@@ -40,12 +40,22 @@ type Morceau struct {
 	Octets  []byte
 }
 
+// Ligne du source qui donne du code ou réserve de la place.
+type Ligne struct {
+	Chemin         string
+	Numero         int
+	Adresse, Place int
+	Nom            string // étiquette
+	Instruction    bool   // sinon des données
+}
+
 // Resultat d'un assemblage sans faute.
 type Resultat struct {
 	image    [0x10000]byte
 	pris     [0x10000]bool
 	Symboles []Symbole // dans l'ordre où le source les nomme
 	Liste    string
+	Lignes   []Ligne
 }
 
 // Valeur rend celle d'un symbole, et s'il existe.
@@ -99,7 +109,9 @@ type assembleur struct {
 	pc, dp int
 	debut  int // adresse de la ligne
 	code   []byte
-	fwd    bool // l'expression contient une référence en avant
+	nom    string // étiquette de la ligne
+	instr  bool   // la ligne est une instruction
+	fwd    bool   // l'expression contient une référence en avant
 	porte  string
 	chemin string
 	ligne  int
@@ -231,6 +243,9 @@ func (a *assembleur) range_(s string) {
 		}
 		a.r.pris[a.debut+i] = true
 		a.r.image[a.debut+i] = v
+	}
+	if n := a.pc - a.debut; n > 0 {
+		a.r.Lignes = append(a.r.Lignes, Ligne{a.chemin, a.ligne, a.debut, n, a.nom, a.instr})
 	}
 	fmt.Fprintf(&a.liste, "%04X %-10s %s\n", a.debut&0xFFFF, fmt.Sprintf("%X", a.code[:min(5, len(a.code))]), s)
 }
@@ -760,7 +775,7 @@ func (a *assembleur) instruction(n string) {
 
 // une traite une ligne : range son code dans a.code et avance a.pc.
 func (a *assembleur) une(s string) {
-	a.code, a.debut, a.s, a.i = a.code[:0], a.pc, s, 0
+	a.code, a.debut, a.s, a.i, a.nom, a.instr = a.code[:0], a.pc, s, 0, "", false
 	if s == "" || s[0] == '*' || s[0] == ';' {
 		return
 	}
@@ -772,6 +787,7 @@ func (a *assembleur) une(s string) {
 			a.erreur(true, "étiquette attendue")
 			return
 		}
+		a.nom = nom
 		if s[0] != '.' {
 			a.porte = nom
 		}
@@ -819,6 +835,7 @@ func (a *assembleur) une(s string) {
 			}
 		}
 	default:
+		a.instr = true
 		a.instruction(n)
 	}
 	a.saute()

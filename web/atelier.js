@@ -40,7 +40,7 @@ async function ouvreProjet(nom) {
   E.fichier = '';
   const l = await fichiers();
   if (moi !== tour) return;
-  Code.quitte(); Code.oublie(); gardes.clear();
+  Code.quitte(); Code.oublie(); gardes.clear(); Debogue.projet(nom);
   await vaOnglet(Onglets.charge(nom, l) || l.find(f => /^src\/main\./.test(f)) || l[0]);
 }
 /* ---------- onglets : on retrouve chaque ressource comme on l'a laissée, si son fichier n'a pas changé ---------- */
@@ -180,7 +180,7 @@ async function enregistre() {
 async function construit() {
   if (!E.projet) throw new Error('aucun projet');
   await enregistre();
-  journal('Construction…'); $('construire').disabled = $('lancer').disabled = true;
+  journal('Construction…'); $('construire').disabled = $('lancer').disabled = $('deboguer').disabled = true;
   try {
     const r = await api(`projets/${E.projet}/construire`, { method: 'POST' });
     journal(r.message, !r.ok);
@@ -188,7 +188,7 @@ async function construit() {
     const m = !r.ok && /([\w-]+\.(?:asm|inc|c|h|bas))[:(](\d+)/.exec(r.message);
     if (m) await va(m[1], +m[2]);
     return r;
-  } finally { $('construire').disabled = $('lancer').disabled = false; }
+  } finally { $('construire').disabled = $('lancer').disabled = $('deboguer').disabled = false; }
 }
 async function va(nom, ligne) {                                   /* première erreur : montre la ligne */
   const f = [...document.querySelectorAll('#fichiers [data-f]')].map(b => b.dataset.f).find(x => x === 'src/' + nom);
@@ -197,21 +197,15 @@ async function va(nom, ligne) {                                   /* première e
   if (f !== E.fichier) { await ouvre(f); journal(j, true); }
   Code.va(ligne);
 }
-async function lance() {
+async function lance(pas = false) {                               /* pas : s'arrête à la première ligne */
   const r = await construit();
   if (!r.ok) return;
   const u = r.sorties[$('support').value];
   if (!u) throw new Error(`ce projet ne fabrique pas de ${$('support').value} : voir « supports » dans sqforge.toml`);
-  if (!E.emulateur) throw new Error('Émulateur web absent : « make web » dans Phosquale. « sqforge lancer » ouvre la version PC.');
-  $('emu').src = '/emu/index.html?media=' + encodeURIComponent(u) + '&t=' + Date.now();
-  $('emu').onload = () => {                                       /* la page attend un clic sur « Démarrer » ; celui de « Lancer » suffit */
-    const d = $('emu').contentDocument, fin = Date.now() + 15000;
-    (function attend() {
-      const b = d && d.getElementById('depart');
-      if (b && !b.disabled) { $('emu').contentWindow.focus(); b.click(); }
-      else if (d === $('emu').contentDocument && Date.now() < fin) setTimeout(attend, 50);
-    })();
-  };
+  if (E.emulateur) { const a = document.createElement('a'); a.href = '/emu/index.html?media=' + encodeURIComponent(u); a.target = '_blank'; a.textContent = 'ouvrir dans Phosquale'; $('liens').append(a); }
+  const projet = E.projet, [reperes, o] = await Promise.all([api(`projets/${projet}/reperes`), fetch(u, { cache: 'no-store' })]);
+  if (!o.ok) throw new Error(`${u} : illisible`);
+  if (projet === E.projet) await Debogue.lance(u.split('/').pop(), new Uint8Array(await o.arrayBuffer()), reperes, pas);
 }
 
 /* ---------- dessin ---------- */
@@ -425,7 +419,7 @@ function branche() {
     await enregistre(); await api(url(f), { method: 'PUT', body: Dessin.ecritImage({ nom, l, h, p }) }); await fichiers(); await ouvre(f);
     journal(`${f} : ${l} × ${h} points, ramenés aux 15 couleurs du Squale ; le noir est transparent`);
   });
-  $('enregistrer').onclick = surete(enregistre); $('construire').onclick = surete(construit); $('lancer').onclick = surete(lance);
+  $('enregistrer').onclick = surete(enregistre); $('construire').onclick = surete(construit); $('lancer').onclick = surete(() => lance()); $('deboguer').onclick = surete(() => lance(true));
   $('ouvre-fiche').onclick = surete(fiche);
   $('f-reglages').onsubmit = e => { e.preventDefault(); surete(async () => {
     const r = { nom: $('f-nom').value.trim(), supports: [...document.querySelectorAll('#f-reglages [value]:checked')].map(c => c.value) }, l = [...document.querySelectorAll('[data-source]:checked')].map(c => c.dataset.source);
@@ -441,18 +435,19 @@ function branche() {
   });
   addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || $('dialogue').open) return;
-    const k = e.key.toLowerCase(), b = { s: 'enregistrer', b: 'construire', enter: 'lancer' }[k] || (!['', 'texte', 'fiche'].includes(E.mode) && document.activeElement.tagName !== 'INPUT' && { z: E.mode === 'studio' ? 's-defait' : 'defait', y: E.mode === 'studio' ? 's-refait' : 'refait' }[k]);
+    const k = e.key.toLowerCase(), b = { s: 'enregistrer', b: 'construire', enter: e.shiftKey ? 'deboguer' : 'lancer' }[k] || (!['', 'texte', 'fiche'].includes(E.mode) && document.activeElement.tagName !== 'INPUT' && { z: E.mode === 'studio' ? 's-defait' : 'defait', y: E.mode === 'studio' ? 's-refait' : 'refait' }[k]);
     if (b) { e.preventDefault(); $(b).click(); }
   });
   addEventListener('beforeunload', e => { if (E.neuf) e.preventDefault(); });
 }
-Code.branche({ marque: () => marque(true), journal, surete, ouvre, verifie: (fichier, texte) => api(`projets/${E.projet}/verifier`, { method: 'POST', body: JSON.stringify({ fichier, texte }) }),
+Code.branche({ marque: () => { marque(true); Debogue.change(); }, debogable: f => /^src\/.*\.(asm|inc|c|h|bas)$/.test(f), arrets: Debogue.arrets, lisArrets: Debogue.lisArrets, ici: Debogue.ici, valeur: Debogue.valeur, journal, surete, ouvre, verifie: (fichier, texte) => api(`projets/${E.projet}/verifier`, { method: 'POST', body: JSON.stringify({ fichier, texte }) }),
   textes: async () => Object.fromEntries(await Promise.all(E.liste.filter(f => /^src\//.test(f)).map(async f => [f, await api(url(f))]))) });
+Debogue.branche({ journal, surete, ouvre: async f => { if (f !== E.fichier) await ouvre(f); } });
 Studio.branche({ marque: () => marque(true), journal, surete });
 Onglets.branche({ va: surete(vaOnglet), ferme: surete(fermeOnglet), icone: f => f === Onglets.FICHE ? '☰' : GENRES.find(x => x[1].test(f))[3] });
 surete(async () => {
   const e = await api('etat');
   E.couleurs = e.couleurs; E.emulateur = e.emulateur; branche();
-  journal(`SqForge ${e.version} ; projets dans ${e.dossier}` + (e.emulateur ? '' : ' ; émulateur web absent : « make web » dans Phosquale'));
+  journal(`SqForge ${e.version} ; projets dans ${e.dossier}`);
   await projets(localStorage.getItem('projet'));
 })();

@@ -17,6 +17,7 @@ import (
 type Programme struct {
 	Morceaux  []asm.Morceau
 	Lancement int
+	Reperes   *Reperes // pour le débogueur
 }
 
 const moniteur = 0xE600 // sa mémoire commence là
@@ -34,7 +35,7 @@ func nouveauProgramme(lancement int, m ...asm.Morceau) (*Programme, error) {
 	if fin > moniteur {
 		return nil, faute("le programme va jusqu'à $%04X ; la mémoire du moniteur commence en $%X", fin-1, moniteur)
 	}
-	return &Programme{m, lancement}, nil
+	return &Programme{Morceaux: m, Lancement: lancement}, nil
 }
 
 func (p *Programme) Taille() int {

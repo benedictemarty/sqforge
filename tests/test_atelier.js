@@ -90,18 +90,13 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     if (process.env.CAPTURE) await p.screenshot({ path: process.env.CAPTURE.replace('.png', '-son.png') });
     await p.click('#enregistrer'); await p.waitForFunction(() => !document.getElementById('enregistrer').textContent.includes('•')); a.match(lit('dessins/bruits.son'), /^effet bruits\n[^]*\neffet effet\n/);
     fs.writeFileSync(path.join(d, 'DEMO/src/main.bas'), lit('src/main.bas').replace('30 X=', '27 #MUSIQUE air:#BRUITAGE bruits\n30 X='));
-    /* construire et lancer dans l'émulateur */
+    /* construire et lancer */
     await p.click('#lancer'); await journal('disquette :');
-    const etat = await (await p.request.get(url + 'api/etat')).json();
-    if (etat.emulateur) {
-      const cadre = await (await p.waitForSelector('#emu')).contentFrame();
-      await cadre.waitForURL(/emu/); await cadre.waitForSelector('canvas');
-      await p.waitForTimeout(9000);
-      if (process.env.CAPTURE) { await p.click('[data-f="dessins/sprites.spr"]'); await p.waitForTimeout(300); await p.screenshot({ path: process.env.CAPTURE }); }
-      const bleus = await cadre.evaluate(() => { let n = 0; for (const c of document.querySelectorAll('canvas')) { const x = document.createElement('canvas'); x.width = c.width; x.height = c.height; const k = x.getContext('2d'); k.drawImage(c, 0, 0); const o = k.getImageData(0, 0, x.width, x.height).data; for (let i = 0; i < o.length; i += 4) if (o[i] < 60 && o[i + 1] > 200 && o[i + 2] > 200) n++; } return n; });
-      a.ok(bleus > 1000, `carte absente de l'émulateur : ${bleus} points`);
-    }
+    await p.waitForFunction(() => Machine.marche() && Machine.images() > 450);
+    if (process.env.CAPTURE) { await p.click('[data-f="dessins/sprites.spr"]'); await p.waitForTimeout(300); await p.screenshot({ path: process.env.CAPTURE }); }
+    const bleus = await p.evaluate(() => { const o = document.getElementById('ecran').getContext('2d').getImageData(0, 0, 256, 256).data; let n = 0; for (let i = 0; i < o.length; i += 4) if (o[i] < 60 && o[i + 1] > 200 && o[i + 2] > 200) n++; return n; });
+    a.ok(bleus > 1000, `carte absente de l'écran : ${bleus} points`);
     a.deepEqual(fautes, []);
-    console.log('atelier : OK' + (etat.emulateur ? '' : ', sans l\'émulateur web'));
+    console.log('atelier : OK');
   } finally { if (nav) await nav.close(); s.kill(); fs.rmSync(d, { recursive: true, force: true }); }
 })().catch(e => { console.error(e); process.exit(1); });

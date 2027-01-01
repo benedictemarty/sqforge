@@ -43,9 +43,30 @@ const Code = (() => {
   const bulle = CM.hoverTooltip((v, pos) => {
     const m = motA(v.state, pos);
     if (!m) return null;
-    const c = connu(m.mot), l = !c && Langues.definition(v.state.doc.toString(), S.genre, m.mot), t = c ? explique(c) : /^[$%\d]/.test(m.mot) && !(S.genre === 'basic' && l) ? nombre(m.mot) : l ? `ligne ${l} : ${v.state.doc.line(l).text.trim()}` : '';
+    const c = connu(m.mot), l = !c && Langues.definition(v.state.doc.toString(), S.genre, m.mot), t = (v.state.doc.length && hote.valeur(m.mot)) || (c ? explique(c) : /^[$%\d]/.test(m.mot) && !(S.genre === 'basic' && l) ? nombre(m.mot) : l ? `ligne ${l} : ${v.state.doc.line(l).text.trim()}` : '');
     return t ? { pos: m.from, end: m.to, above: true, create() { const d = document.createElement('div'); d.className = 'bulle'; d.textContent = t; return { dom: d }; } } : null;
   });
+
+  /* ---------- points d'arrêt et ligne où la machine s'est arrêtée ---------- */
+  const poseArrets = CM.StateEffect.define(), poseIci = CM.StateEffect.define();
+  const PASTILLE = new (class extends CM.GutterMarker { toDOM() { const s = document.createElement('span'); s.textContent = '●'; s.className = 'arret'; return s; } })();
+  const ICI = CM.Decoration.line({ class: 'cm-ici' });
+  const debuts = (doc, l) => [...new Set(l)].filter(n => n >= 1 && n <= doc.lines).sort((x, y) => x - y).map(n => doc.line(n).from);
+  const arrets = CM.StateField.define({ create: () => CM.RangeSet.empty, update(v, t) {
+    v = v.map(t.changes);
+    for (const e of t.effects) if (e.is(poseArrets)) v = CM.RangeSet.of(debuts(t.state.doc, e.value).map(p => PASTILLE.range(p)));
+    return v;
+  } });
+  const ici = CM.StateField.define({ create: () => CM.Decoration.none, update(v, t) {
+    v = v.map(t.changes);
+    for (const e of t.effects) if (e.is(poseIci)) v = CM.Decoration.set(debuts(t.state.doc, [e.value]).map(p => ICI.range(p)));
+    return v;
+  }, provide: f => CM.EditorView.decorations.from(f) });
+  function lignesArrets(s) { const l = new Set(); for (const c = s.field(arrets).iter(); c.value; c.next()) l.add(s.doc.lineAt(c.from).number); return [...l]; }
+  function bascule(v, pos) { if (!hote.debogable(S.fichier)) return false; const n = v.state.doc.lineAt(pos).number, l = lignesArrets(v.state); hote.arrets(S.fichier, l.includes(n) ? l.filter(x => x !== n) : [...l, n]); marqueArrets(); return true; }
+  const GOUTTIERE = [arrets, ici, CM.gutter({ class: 'cm-arrets', markers: v => v.state.field(arrets), initialSpacer: () => PASTILLE, domEventHandlers: { mousedown(v, b, e) { if (e.button) return false; e.preventDefault(); return bascule(v, b.from); } } })];
+  function marqueArrets() { if (S.vue && hote.debogable(S.fichier)) S.vue.dispatch({ effects: [poseArrets.of(hote.lisArrets(S.fichier)), poseIci.of(hote.ici(S.fichier))] }); }
+  function montreIci() { marqueArrets(); const l = hote.ici(S.fichier), d = S.vue && S.vue.state.doc; if (l && l <= d.lines) S.vue.dispatch({ effects: CM.EditorView.scrollIntoView(d.line(l).from, { y: 'nearest', yMargin: 60 }) }); }
 
   /* ---------- propositions ---------- */
   const TYPES = { routine: 'function', constante: 'constant', variable: 'variable', type: 'type', instruction: 'keyword', fonction: 'function' };
@@ -152,14 +173,15 @@ const Code = (() => {
     const faux = f => v => { f(v).catch(e => hote.journal(e.message, true)); return true; };
     return [
       CM.EditorState.phrases.of(PHRASES), CM.EditorState.tabSize.of(8), CM.indentUnit.of(S.genre === 'asm' ? '        ' : '    '), CM.EditorState.allowMultipleSelections.of(true),
-      CM.keymap.of([{ key: 'Tab', run: tabulation, shift: CM.indentLess }, { key: 'F12', run: faux(definition) }, { key: 'Ctrl-Space', run: CM.startCompletion },
+      CM.keymap.of([{ key: 'Tab', run: tabulation, shift: CM.indentLess }, { key: 'F12', run: faux(definition) }, { key: 'F9', run: v => bascule(v, v.state.selection.main.head) }, { key: 'Ctrl-Space', run: CM.startCompletion },
         ...CM.closeBracketsKeymap, ...CM.completionKeymap, { key: 'Enter', run: entree }, ...CM.defaultKeymap.filter(k => k.key !== 'Mod-Enter'), ...CM.searchKeymap, ...CM.historyKeymap, ...CM.foldKeymap, ...CM.lintKeymap]),
       CM.lineNumbers(), CM.highlightActiveLineGutter(), CM.highlightActiveLine(), CM.highlightSpecialChars(), CM.history(), CM.foldGutter(), CM.drawSelection(), CM.dropCursor(), CM.indentOnInput(), CM.bracketMatching(), CM.closeBrackets(),
       CM.rectangularSelection(), CM.crosshairCursor(), CM.highlightSelectionMatches(), CM.search({ top: true }), CM.syntaxHighlighting(COULEURS), THEME, langue(),
+      hote.debogable(S.fichier) ? GOUTTIERE : [],
       S.genre ? [CM.autocompletion({ override: [complete] }), bulle, CM.lintGutter(), CM.linter(controle, { delay: 600 })] : [],
       CM.EditorView.contentAttributes.of({ 'aria-label': `Source ${S.fichier}`, spellcheck: 'false', autocapitalize: 'off' }),
       CM.EditorView.domEventHandlers({ mousedown(e, v) { if (!(e.ctrlKey || e.metaKey) || e.button) return false; const p = v.posAtCoords({ x: e.clientX, y: e.clientY }); if (p === null || !motA(v.state, p)) return false; e.preventDefault(); v.dispatch({ selection: { anchor: p } }); definition(v).catch(x => hote.journal(x.message, true)); return true; } }),
-      CM.EditorView.updateListener.of(u => { if (u.docChanged) { hote.marque(); plan(); } if (u.docChanged || u.selectionSet) place(); })];
+      CM.EditorView.updateListener.of(u => { if (u.docChanged) { hote.marque(); plan(); if (hote.debogable(S.fichier)) hote.arrets(S.fichier, lignesArrets(u.state), true); } if (u.docChanged || u.selectionSet) place(); })];
   }
   function place() { const s = S.vue.state, h = s.selection.main.head, l = s.doc.lineAt(h), n = s.selection.ranges.length; $('c-place').textContent = `Ligne ${l.number}, colonne ${h - l.from + 1}` + (n > 1 ? `, ${n} curseurs` : ''); }
   function quitte() { if (S.vue && S.fichier) S.etats.set(S.fichier, { etat: S.vue.state, haut: S.vue.scrollDOM.scrollTop }); S.fichier = ''; numero++; }
@@ -169,7 +191,7 @@ const Code = (() => {
     const g = S.etats.get(f), garde = g && g.etat.doc.toString() === texte;      /* on retrouve curseur et annulations */
     const etat = garde ? g.etat.update({ effects: CM.StateEffect.reconfigure.of(extensions()) }).state : CM.EditorState.create({ doc: texte, extensions: extensions() });
     if (!S.vue) S.vue = new CM.EditorView({ state: etat, parent: $('code') }); else S.vue.setState(etat);
-    $('c-renum').hidden = S.genre !== 'basic'; $('c-resultats').hidden = true; $('c-fautes').textContent = ''; $('c-fautes').classList.remove('faute'); plan.vu = null; plan(); place();
+    $('c-renum').hidden = S.genre !== 'basic'; $('c-resultats').hidden = true; $('c-fautes').textContent = ''; $('c-fautes').classList.remove('faute'); plan.vu = null; plan(); place(); marqueArrets();
     requestAnimationFrame(() => { if (S.fichier === f) S.vue.scrollDOM.scrollTop = garde ? g.haut : 0; });
     if (S.genre) { CM.forceLinting(S.vue); recharge().catch(() => {}); }
   }
@@ -180,6 +202,6 @@ const Code = (() => {
     $('c-cherche').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); h.surete(partout)(); } if (e.key === 'Escape') { $('c-cherche').value = ''; $('c-resultats').hidden = true; S.vue.focus(); } };
     $('c-renum').onclick = h.surete(async () => { const a = S.vue.state.doc.toString(), b = Langues.renumerote(a); if (a !== b) S.vue.dispatch({ changes: { from: 0, to: a.length, insert: b } }); S.vue.focus(); });
   }
-  return { branche, ouvre, quitte, va, oublie: f => f ? S.etats.delete(f) : S.etats.clear(), texte: () => S.vue.state.doc.toString(), etat: S,
+  return { branche, ouvre, quitte, va, marqueArrets, montreIci, oublie: f => f ? S.etats.delete(f) : S.etats.clear(), texte: () => S.vue.state.doc.toString(), etat: S,
     ecris: t => S.vue.dispatch({ changes: { from: 0, to: S.vue.state.doc.length, insert: t } }) };
 })();

@@ -313,6 +313,14 @@ func (s *Atelier) api(w http.ResponseWriter, methode string, mots []string, corp
 			return err
 		}
 		return repond(w, 200, f)
+	case "GET reperes": // du dernier programme construit
+		o, err := os.ReadFile(filepath.Join(d, "build/tmp", fichierReperes))
+		if errors.Is(err, fs.ErrNotExist) {
+			return probleme{http.StatusNotFound, "construire d'abord le projet"}
+		} else if err != nil {
+			return err
+		}
+		return envoie(w, o, "application/json")
 	case "PUT reglages":
 		j := map[string]any{}
 		if err := lisJSON(corps, &j); err != nil {

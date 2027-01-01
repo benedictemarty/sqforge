@@ -54,11 +54,17 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 |---|---|
 | 2.10 Chaque ressource ouverte a son onglet, et je la retrouve comme je l'ai laissée | `test_onglets.js` |
 
+## Itération 8, version 0.8.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 2.5 Je débogue depuis l'atelier : points d'arrêt, pas à pas, variables et mémoire, dans les trois langages | `test_debogue.js`, `test_valeurs.js`, `reperes_test.go` |
+| 2.12 L'atelier lance les programmes sans Phosquale installé | `test_atelier.js` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 | Histoire | Intérêt |
 |---|---|
 | 2.4 Fichiers de données sur la disquette | scores, niveaux |
-| 2.5 Débogueur de Phosquale depuis l'atelier | points d'arrêt par étiquette |
 | 2.6 Essai sur un vrai Squale ou sur FPGA | rien n'y a été essayé |
 | 2.11 Deux onglets côte à côte | voir la carte en écrivant le code |

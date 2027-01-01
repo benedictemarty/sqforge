@@ -86,7 +86,7 @@ func faitAsm(p *Projet, tmp string) (*Programme, error) {
 			return nil, faute("programme trop long : il va jusqu'à $%04X, $%04X au plus", f-1, hautMax-1)
 		}
 	}
-	return nouveauProgramme(depart, m...)
+	return avecReperes(reperesAsm(p, r), depart, m...)
 }
 
 // enHaut assemble « texte », où @BASE@ est l'origine, pour qu'il finisse juste sous « haut » ; il doit finir par l'étiquette « fin ».
@@ -178,7 +178,11 @@ func faitC(p *Projet, tmp string) (*Programme, error) {
 	if err != nil {
 		return nil, err
 	}
-	return nouveauProgramme(base, asm.Morceau{Adresse: base, Octets: o}, biblio)
+	rep, err := reperesC(p, tmp, r)
+	if err != nil {
+		return nil, err
+	}
+	return avecReperes(rep, base, asm.Morceau{Adresse: base, Octets: o}, biblio)
 }
 
 var reEqu = re(`(?m)^(\w+) EQU \$(\w+)`)
@@ -289,7 +293,7 @@ suivant LDA ,-X
 	if err != nil {
 		return nil, err
 	}
-	return nouveauProgramme(deplace, append(m.Morceaux(trou), asm.Morceau{Adresse: origine, Octets: b}, asm.Morceau{Adresse: prog, Octets: slices.Concat(traduit, monte)})...)
+	return avecReperes(reperesBasic(p, l, etat, sq), deplace, append(m.Morceaux(trou), asm.Morceau{Adresse: origine, Octets: b}, asm.Morceau{Adresse: prog, Octets: slices.Concat(traduit, monte)})...)
 }
 
 func compile(p *Projet, tmp string) (*Programme, error) {
@@ -323,6 +327,9 @@ func Construit(p *Projet, dit func(string)) (map[string]string, error) {
 	dit(fmt.Sprintf("%s : %d octets, lancement en $%04X", p.Nom, prog.Taille(), prog.Lancement))
 	for _, x := range prog.Morceaux {
 		dit(fmt.Sprintf("  $%04X-$%04X  %d octets", x.Adresse, x.Adresse+len(x.Octets)-1, len(x.Octets)))
+	}
+	if err := prog.Reperes.ecris(tmp); err != nil {
+		return nil, err
 	}
 	r := map[string]string{}
 	for _, s := range p.Supports {

@@ -10,7 +10,9 @@ Forge logicielle pour le Squale d'Apollo 7 (6809, 1984) : écrire en **assembleu
 
 ![L'éditeur de code](docs/code.png)
 
-**Version 0.7.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
+![Le débogueur : arrêté dans une fonction C](docs/debogue.png)
+
+**Version 0.8.0.** Essayé dans l'émulateur Phosquale, avec le moniteur libre et le moniteur d'origine ; **jamais sur un vrai Squale**.
 
 ⚠️ Avertissement : ce programme est un programme généré par Claude Code sous la supervision d'un être humain : il a été utilisé pour améliorer, développer, rendre compatible ou traduire ce logiciel.
 
@@ -26,12 +28,12 @@ make cmoc          # le compilateur C, sous Linux : télécharge et compile lwto
 
 Le programme Windows a été essayé sous Wine, sans le C ; celui de macOS, jamais. Ailleurs que sous Linux, le C demande `cmoc` et `lwasm` dans le PATH.
 
-Pour lancer les programmes, mettre [Phosquale](https://github.com/benedictemarty/Phosquale), construit, à côté du dossier de `sqforge`, ou son chemin dans la variable `PHOSQUALE`. L'émulateur intégré à l'atelier demande aussi son `make web`.
+L'atelier a sa propre machine et son débogueur, sans rien installer. Les commandes `lancer` et `ecran` demandent [Phosquale](https://github.com/benedictemarty/Phosquale), construit, à côté du dossier de `sqforge`, ou son chemin dans la variable `PHOSQUALE`. Avec son `make web`, l'atelier propose aussi d'y ouvrir le programme.
 
 ## Commencer
 
 ```sh
-./sqforge atelier                  # dans le navigateur : éditeur, dessin, construction, émulateur
+./sqforge atelier                  # dans le navigateur : éditeur, dessin, construction, machine, débogueur
 ```
 
 ou en ligne de commande :
@@ -57,5 +59,5 @@ ou en ligne de commande :
 
 ## Origine et licence
 
-EUPL 1.2, voir [LICENSE](LICENSE). L'assembleur, les convertisseurs et les supports de `internal/`, portés du C en Go, l'amorce et les bibliothèques `outils.inc`, `sprites.inc` et `petit.inc` viennent de Phosquale (d95b6d5) ; l'interpréteur de `biblio/basic` et son banc d'essai (`internal/sqlbasic`), de [SQLBasic](https://github.com/benedictemarty/SQLBasic) 0.9.0 (43ceb73) ; tous du même auteur. L'éditeur de code est [CodeMirror 6](https://codemirror.net), sous licence MIT (`web/codemirror.LICENCE.txt`).
+EUPL 1.2, voir [LICENSE](LICENSE). L'assembleur, les convertisseurs et les supports de `internal/`, portés du C en Go, l'amorce et les bibliothèques `outils.inc`, `sprites.inc` et `petit.inc` viennent de Phosquale (d95b6d5) ; l'interpréteur de `biblio/basic` et son banc d'essai (`internal/sqlbasic`), de [SQLBasic](https://github.com/benedictemarty/SQLBasic) 0.9.0 (43ceb73) ; la machine de l'atelier (`web/coeur.js`, `web/coeur.wasm`) est le cœur de Phosquale (bc87cae), avec son moniteur libre ; tous du même auteur. L'éditeur de code est [CodeMirror 6](https://codemirror.net), sous licence MIT (`web/codemirror.LICENCE.txt`).
 [CMOC](http://sarrazip.com/dev/cmoc.html) (Pierre Sarrazin) et [lwtools](http://www.lwtools.ca/) (William Astle), sous GPL 3, ne sont pas inclus : `make cmoc` les télécharge.
