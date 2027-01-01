@@ -311,7 +311,7 @@ Dans un bloc `asm { }`, une variable nommée `x`, `y`, `a`, `b`… se confond av
 ## BASIC
 
 Le langage est celui de [SQLBasic](https://github.com/benedictemarty/SQLBasic/blob/main/docs/MANUEL.md), BASIC libre compatible avec le SBASIC ; il est embarqué dans le programme. Le SBASIC d'origine n'est ni fourni ni employé.
-Les numéros de ligne sont facultatifs (`LABEL` sert de repère), et une ligne qui commence par `'` est une note, qui ne va pas dans le programme. La forge ajoute :
+Les numéros de ligne sont facultatifs : la forge les attribue. Pour se repérer sans eux, on pose une étiquette avec `LABEL nom` et l'on y saute par `GOTO nom`, `GOSUB nom`, `ON … GOTO nom,…` ou `IF … THEN nom` ; la forge résout l'étiquette en numéro et refuse celles qui manquent. Une ligne qui commence par `'` est une note, qui ne va pas dans le programme. La forge ajoute :
 
 | Raccourci | Effet |
 |---|---|
@@ -327,7 +327,7 @@ Les numéros de ligne sont facultatifs (`LABEL` sert de repère), et une ligne q
 Ils deviennent des `POKE` et des `USR` : la variable `ZZ` leur est réservée, et le vecteur de `USR` n'est plus libre. Le texte donné à SQLBasic est dans `build/tmp/programme.bas`.
 `RND(0)` tire un nombre nouveau ; `RND(1)` répète le dernier.
 
-La construction signale les instructions inconnues, les parenthèses, les renvois à une ligne absente et ce que l'interpréteur refuse à la saisie. Le reste (types, arguments) ne se voit qu'en marche : `ERREUR n LIGNE n`.
+La construction signale les instructions inconnues, les parenthèses, les renvois à une ligne absente, les étiquettes inconnues et ce que l'interpréteur refuse à la saisie. Le reste (types, arguments) ne se voit qu'en marche : `ERREUR n LIGNE n`.
 Le programme est embarqué déjà traduit : il démarre dès qu'il est chargé, quelle que soit sa longueur, et son texte n'occupe pas la mémoire.
 
 ## Mémoire

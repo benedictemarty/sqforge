@@ -79,12 +79,16 @@ var (
 	reNumero    = re(`^(\d+)\s*`)
 	reTableau   = re(`^[A-Z][A-Z0-9_]*%?$`)
 	reRaccourci = re(`^#([A-Z]{3,})\b\s*`)
+	reLabelDecl = re(`^LABEL\s+([A-Za-z]\w*)\s*(?::(.*))?$`) // déclaration d'étiquette, seule ou suivie de « : reste »
+	reMotSaut   = re(`(?i)\b(GOTO|GOSUB|RESTORE|RESUME|THEN|ELSE)\b`)
+	reIdentDeb  = re(`^[A-Za-z][A-Za-z0-9_]*`)
 )
 
 // traduit rend le texte BASIC, avec les raccourcis remplacés ; « nom » sert aux messages.
 func traduit(texte, nom string, d *Dessins) ([]ligneBasic, error) {
 	var r []ligneBasic
 	numero := 0
+	labels := map[string]int{} // nom d'étiquette (majuscules) -> numéro de ligne
 	for n, s := range lignes(texte) {
 		non := func(f string, v ...any) ([]ligneBasic, error) {
 			return nil, faute("src/%s:%d : %s", nom, n+1, fmt.Sprintf(f, v...))
@@ -110,6 +114,17 @@ func traduit(texte, nom string, d *Dessins) ([]ligneBasic, error) {
 			return non("ligne vide")
 		}
 		numero = k
+		if m := reLabelDecl.FindStringSubmatch(s); m != nil {
+			nomLabel := strings.ToUpper(m[1])
+			if _, deja := labels[nomLabel]; deja {
+				return non("étiquette « %s » définie deux fois", m[1])
+			}
+			labels[nomLabel] = k
+			if reste := strings.TrimSpace(m[2]); reste != "" {
+				s = reste // « LABEL nom : reste » : l'étiquette vise cette ligne, le reste est traduit
+			}
+			// sinon « LABEL nom » reste émis tel quel (SQLBasic l'accepte), et vise cette ligne
+		}
 		var o strings.Builder
 		guillemets := false
 		for i := 0; i < len(s); {
@@ -201,7 +216,71 @@ func traduit(texte, nom string, d *Dessins) ([]ligneBasic, error) {
 	if r == nil {
 		return nil, faute("src/%s : programme vide", nom)
 	}
+	for i := range r {
+		t, inconnu := resoudLabels(r[i].t, labels)
+		if inconnu != "" {
+			return nil, faute("src/%s:%d : étiquette « %s » inconnue", nom, r[i].n, inconnu)
+		}
+		r[i].t = t
+	}
 	return r, nil
+}
+
+// resoudLabels remplace, dans les contextes de saut (GOTO, GOSUB, RESTORE, RESUME, et une
+// étiquette juste après THEN/ELSE), les étiquettes par leur numéro de ligne. Hors guillemets.
+// Rend le texte réécrit et la première étiquette référencée mais inconnue (vide si aucune).
+func resoudLabels(t string, labels map[string]int) (string, string) {
+	masque := reTexte.ReplaceAllStringFunc(t, func(m string) string { return strings.Repeat(" ", len(m)) })
+	type rempl struct {
+		d, f int
+		v    string
+	}
+	var rempls []rempl
+	inconnu := ""
+	saute := func(p int) int {
+		for p < len(masque) && (masque[p] == ' ' || masque[p] == '\t') {
+			p++
+		}
+		return p
+	}
+	for _, loc := range reMotSaut.FindAllStringIndex(masque, -1) {
+		kw := strings.ToUpper(masque[loc[0]:loc[1]])
+		liste := kw == "GOTO" || kw == "GOSUB" // ON … GOTO/GOSUB peut viser une liste
+		dur := liste                           // après GOTO/GOSUB, un identifiant est forcément une étiquette ; après THEN/ELSE/RESTORE/RESUME, il peut être autre chose (RESUME NEXT, une instruction…)
+		p := loc[1]
+		for {
+			p = saute(p)
+			id := reIdentDeb.FindString(masque[p:])
+			if id == "" {
+				break // numéro, fin, ou autre : rien à résoudre ici
+			}
+			if num, oui := labels[strings.ToUpper(id)]; oui {
+				rempls = append(rempls, rempl{p, p + len(id), strconv.Itoa(num)})
+				p = saute(p + len(id))
+				if liste && p < len(masque) && masque[p] == ',' {
+					p++
+					continue
+				}
+				break
+			}
+			if dur && inconnu == "" {
+				inconnu = id // après GOTO/GOSUB/RESTORE/RESUME, un identifiant non étiquette est une étiquette inconnue
+			}
+			break // après THEN/ELSE, un identifiant non étiquette est une instruction : on laisse
+		}
+	}
+	if len(rempls) == 0 {
+		return t, inconnu
+	}
+	var b strings.Builder
+	prev := 0
+	for _, x := range rempls {
+		b.WriteString(t[prev:x.d])
+		b.WriteString(x.v)
+		prev = x.f
+	}
+	b.WriteString(t[prev:])
+	return b.String(), inconnu
 }
 
 var instructionsBasic = strings.Fields(`LET PRINT IF GOTO GOSUB RETURN FOR NEXT CALL SUB LABEL LOCAL DIM INPUT READ DATA RESTORE REM ON RESUME END STOP CONT RUN NEW LIST CLEAR

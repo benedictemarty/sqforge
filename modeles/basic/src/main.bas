@@ -1,5 +1,5 @@
 ' Les fleches ou la manette deplacent la balle.
-' Numeros de ligne facultatifs, sauf pour GOTO et GOSUB.
+' Numeros de ligne facultatifs : GOTO/GOSUB visent un numero ou une etiquette (LABEL).
 10 HGR:COLOR 7:CLRG
 20 COLOR 1:SYMBOL 80,240,"MON PROGRAMME"
 30 X=124:Y=130
