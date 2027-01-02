@@ -3,6 +3,7 @@
 // Package asm assemble du 6809 en deux passes, pour la mémoire vive.
 //
 // Directives : NOM EQU expr | ORG expr | SETDP expr | FCB/FDB listes | FCC "texte",expr... | RMB n (avance, sans écrire) | INCLUDE "fichier".
+// Assemblage conditionnel : IFDEF sym | IFNDEF sym ... [ELSE] ... ENDC (ou ENDIF). « défini » = défini (EQU ou étiquette) plus tôt dans le source, dans la passe en cours ; imbrication permise. Sert à régler un paramètre de bibliothèque avant l'INCLUDE.
 // Expressions : $hex, %bin, décimal, 'c, *, + - * / & | ^ << >> ~ ( ). « ; » ou « * » en première colonne : commentaire.
 // Étiquette locale : commence par un point, attachée à la dernière étiquette ordinaire. < et > forcent 8 et 16 bits.
 // Une référence en avant prend toujours la forme longue ; hors de la page SETDP aussi.
@@ -100,6 +101,13 @@ type symbole struct {
 	val, avant, passe int
 }
 
+// condition : un niveau d'assemblage conditionnel (IFDEF/IFNDEF ... [ELSE] ... ENDC).
+type condition struct {
+	emet   bool // cette branche émet (contexte englobant actif ET condition vraie)
+	prise  bool // une branche vraie a déjà été rencontrée à ce niveau
+	parent bool // le contexte englobant émettait
+}
+
 type assembleur struct {
 	o      Options
 	r      *Resultat
@@ -120,18 +128,23 @@ type assembleur struct {
 	liste  strings.Builder
 	dit    strings.Builder
 	fautes int
+	cond   []condition // pile d'assemblage conditionnel
 }
 
 // Assemble traite le source « chemin ». L'erreur porte toutes les fautes, une par ligne, avec fichier et numéro de ligne.
 func Assemble(chemin string, o Options) (*Resultat, error) {
 	a := &assembleur{o: o, r: &Resultat{}, syms: map[string]*symbole{}}
 	for a.passe = 1; a.passe <= 2 && a.fautes == 0; a.passe++ {
-		a.pc, a.dp, a.porte = 0, 0, ""
+		a.pc, a.dp, a.porte, a.cond = 0, 0, "", a.cond[:0]
 		for _, s := range a.syms {
 			s.avant = s.val
 		}
 		connus := len(a.noms)
 		a.lire(chemin, 0)
+		if len(a.cond) != 0 {
+			fmt.Fprintf(&a.dit, "IFDEF/IFNDEF sans ENDC à la fin du source\n")
+			a.fautes++
+		}
 		for i, n := range a.noms {
 			if s := a.syms[n]; a.passe == 2 && (i >= connus || s.passe != 2 || s.val != s.avant) {
 				fmt.Fprintf(&a.dit, "%s : non défini, ou change entre les passes\n", n)
@@ -183,11 +196,13 @@ func (a *assembleur) lire(chemin string, prof int) {
 			s = s[:k]
 		}
 		if f, oui := a.inclusion(s); oui {
-			a.lire(f, prof+1)
+			if a.actif() { // un INCLUDE dans un bloc sauté est ignoré
+				a.lire(f, prof+1)
+			}
 			continue
 		}
 		a.une(s)
-		if a.passe == 2 {
+		if a.passe == 2 && a.actif() {
 			if a.pc-1 > a.o.Haut {
 				a.err("dépasse $%X", a.o.Haut)
 				break
@@ -320,6 +335,52 @@ func (a *assembleur) definit(n string, v int) {
 		a.erreur(true, "%s : déjà défini", n)
 	}
 	s.val, s.passe = v, a.passe
+}
+
+// ---------- assemblage conditionnel ----------
+
+// actif : émet-on le code de la ligne en cours (aucun IF ouvert, ou tous pris) ?
+func (a *assembleur) actif() bool {
+	return len(a.cond) == 0 || a.cond[len(a.cond)-1].emet
+}
+
+// defini : le symbole a-t-il déjà été DÉFINI (EQU ou étiquette) à ce point, dans la passe en cours ?
+// Ainsi IFDEF suit l'ordre du source et donne le même résultat aux deux passes.
+func (a *assembleur) defini(n string) bool {
+	s := a.syms[n]
+	return s != nil && s.passe == a.passe
+}
+
+// condSi ouvre un niveau : IFDEF si siDef, IFNDEF sinon. L'opérande est un nom de symbole.
+func (a *assembleur) condSi(siDef bool) {
+	a.saute()
+	n := a.mot()
+	if n == "" {
+		a.erreur(true, "IFDEF/IFNDEF : symbole attendu")
+	}
+	parent := a.actif()
+	vrai := parent && a.defini(n) == siDef
+	a.cond = append(a.cond, condition{emet: vrai, prise: vrai, parent: parent})
+}
+
+// condSinon bascule vers la branche ELSE du niveau courant.
+func (a *assembleur) condSinon() {
+	if len(a.cond) == 0 {
+		a.erreur(true, "ELSE sans IFDEF/IFNDEF")
+		return
+	}
+	c := &a.cond[len(a.cond)-1]
+	c.emet = c.parent && !c.prise
+	c.prise = true
+}
+
+// condFin ferme le niveau courant.
+func (a *assembleur) condFin() {
+	if len(a.cond) == 0 {
+		a.erreur(true, "ENDC sans IFDEF/IFNDEF")
+		return
+	}
+	a.cond = a.cond[:len(a.cond)-1]
 }
 
 // ---------- expressions ----------
@@ -787,10 +848,6 @@ func (a *assembleur) une(s string) {
 			a.erreur(true, "étiquette attendue")
 			return
 		}
-		a.nom = nom
-		if s[0] != '.' {
-			a.porte = nom
-		}
 	}
 	a.saute()
 	d := a.i
@@ -798,8 +855,32 @@ func (a *assembleur) une(s string) {
 		a.i++
 	}
 	n := strings.ToUpper(s[d:a.i])
-	if nom != "" && n != "EQU" && n != "ORG" {
-		a.definit(nom, a.pc)
+	// Assemblage conditionnel : traité quel que soit l'état (pour suivre l'imbrication).
+	switch n {
+	case "IFDEF":
+		a.condSi(true)
+		return
+	case "IFNDEF":
+		a.condSi(false)
+		return
+	case "ELSE":
+		a.condSinon()
+		return
+	case "ENDC", "ENDIF":
+		a.condFin()
+		return
+	}
+	if !a.actif() { // dans un bloc sauté : la ligne ne produit ni code ni symbole
+		return
+	}
+	if nom != "" {
+		a.nom = nom
+		if s[0] != '.' {
+			a.porte = nom
+		}
+		if n != "EQU" && n != "ORG" {
+			a.definit(nom, a.pc)
+		}
 	}
 	switch n {
 	case "":

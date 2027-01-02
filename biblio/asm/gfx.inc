@@ -22,12 +22,14 @@
 ; |Δx|, |Δy|. dl_line pré-calcule l'octant et les écarts UNE fois ; le tracé et l'effacement ne font plus
 ; qu'écrire les registres (dl_trace raccourci d'autant). Capacité d'une liste : GFX_SEGMAX segments. Un
 ; segment qui dépasse est abandonné sans bruit et gf_over passe à 1 (remis à 0 par dl_begin) : le jeu peut
-; le lire après avoir bâti sa trame. (Rendre GFX_SEGMAX réglable par projet demanderait un assemblage
-; conditionnel, absent de l'assembleur — histoire à part.)
+; le lire après avoir bâti sa trame. Le projet peut régler la capacité en définissant GFX_SEGMAX avant
+; l'INCLUDE (p. ex. « GFX_SEGMAX EQU 500 ») ; sinon le défaut ci-dessous s'applique.
 
 GFX_SLOTS EQU 16                ; slots au plus
 GFX_REC EQU 6                   ; octets par segment : couleur, x0, y0, commande (octant), |Δx|, |Δy|
+        IFNDEF GFX_SEGMAX
 GFX_SEGMAX EQU 320              ; segments au plus par liste (>= 120 garantis ; couvre plusieurs objets)
+        ENDC
 GFX_BUF EQU GFX_SEGMAX*GFX_REC  ; octets de segments par liste
 
 ; ---------- aiguillage dl_line ----------

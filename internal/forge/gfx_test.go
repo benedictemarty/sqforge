@@ -284,3 +284,37 @@ s2      FCB 100,150,100,170
 	att("ancien horizontal", 80, 150, '7')  // ancienne position effacée
 	att("ancien vertical", 100, 160, '7')   // ancienne position effacée
 }
+
+// TestGfxSegmax vérifie qu'un projet règle la capacité d'une liste en définissant GFX_SEGMAX avant
+// l'INCLUDE (assemblage conditionnel IFNDEF dans gfx.inc) : à 30, le débordement survient bien avant 320.
+func TestGfxSegmax(t *testing.T) {
+	const src = `        INCLUDE "depart.inc"
+GFX_SEGMAX EQU 30
+debut   JSR gfx_lists
+        JSR prepare
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        LDX #50                 ; 50 segments demandés, capacité réglée à 30
+trop    LDA #BLANC
+        PSHS X
+        LDX #seg
+        JSR dl_line
+        PULS X
+        LEAX -1,X
+        CMPX #0
+        BNE trop
+        LDA gf_over
+        STA $C700
+        JSR dl_flush
+spin    BRA spin
+seg     FCB 60,60,100,80
+        INCLUDE "gfx.inc"
+        INCLUDE "outils.inc"
+`
+	p := avecSource(t, "asm", src)
+	lus := cartoucheT(t, p, "400", "m:C700")
+	if lus[0] != 1 {
+		t.Errorf("gf_over avec GFX_SEGMAX=30 et 50 segments : %d, attendu 1", lus[0])
+	}
+}

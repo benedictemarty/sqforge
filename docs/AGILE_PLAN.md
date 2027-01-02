@@ -213,6 +213,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.11 `gfx.inc` : `dl_decale` — reprend un slot en le déplaçant (A=dx, B=dy), sans recalcul d'octant/écarts ; contrôle de place + `gf_over` ; pas de marquage « inchangé » (0.33.0), puis optimisée — contrôle de place unique, copie par mots (0.34.0) | `gfx_test.go` (`TestGfxDecale` : objet déplacé tracé, ancienne position effacée) |
 
+## Itération 34, version 0.35.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| Assemblage conditionnel `IFDEF`/`IFNDEF`/`ELSE`/`ENDC` dans `internal/asm`, pour régler un paramètre de bibliothèque avant l'`INCLUDE` ; `gfx.inc` enveloppe `GFX_SEGMAX` dans `IFNDEF` | `asm_test.go` (`TestConditionnel`, `TestConditionnelInclude`, `TestConditionnelFautes`), `gfx_test.go` (`TestGfxSegmax`) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -273,7 +279,6 @@ Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 |---|---|
 | 8.9 `object3d.inc` : rotation en espace modèle (produits des coordonnées distinctes par la matrice une fois, puis sommes par point) — à spécifier quand REBELWING aura éprouvé l'interface (première version dans son projet, pas encore stable, manque le découpage en profondeur) | REBELWING mesure 31 133 cycles pour le même TIE avec deux axes de rotation |
 | 8.10 `clip.inc` : sortie rapide pour un trait entièrement dedans ou entièrement d'un même côté dehors, valable pour toute fenêtre (sans `div32s`) | REBELWING : tri manuel (fenêtre 0..255 seulement) fait passer « découpage + liste » de 67 298 à 40 435 cycles / 94 segments |
-| Assemblage conditionnel (`internal/asm`) : `IFDEF`/`IFNDEF`/`ELSE`/`ENDC`, pour qu'un projet règle un paramètre de bibliothèque (p. ex. `GFX_SEGMAX`) avant l'`INCLUDE` | aujourd'hui la valeur par défaut est figée dans la bibliothèque ; non urgent pour REBELWING |
 
 ### Divers
 

@@ -280,6 +280,8 @@ place 100
 
 Modèle dans `modeles/asm`. Syntaxe : `NOM EQU`, `ORG`, `FCB`, `FDB`, `FCC "texte",0`, `RMB`, `INCLUDE` ; `$hex`, `%binaire`, `'c` ; une étiquette qui commence par un point est locale ; commentaires après `;`.
 
+Assemblage conditionnel : `IFDEF sym` / `IFNDEF sym` … `[ELSE]` … `ENDC` (ou `ENDIF`), imbrication permise. « Défini » veut dire défini plus tôt dans le source. C'est ainsi qu'un projet règle un paramètre de bibliothèque avant l'`INCLUDE` : par exemple `GFX_SEGMAX EQU 500` avant `INCLUDE "gfx.inc"` agrandit ses listes d'affichage ; sans cette ligne, le défaut de la bibliothèque s'applique (la bibliothèque enveloppe son défaut dans `IFNDEF … ENDC`).
+
 Commencer par `INCLUDE "depart.inc"`, qui va à l'étiquette `debut`. Finir par les bibliothèques voulues, `outils.inc` en dernier.
 
 | Fichier | Contenu |

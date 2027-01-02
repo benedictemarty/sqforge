@@ -62,3 +62,81 @@ func TestFautes(t *testing.T) {
 		}
 	}
 }
+
+// faitN assemble « a.asm » avec des fichiers d'INCLUDE supplémentaires.
+func faitN(fichiers map[string]string) (*Resultat, error) {
+	return Assemble("a.asm", Options{Haut: 0xFFFF, Lit: func(f string) ([]byte, error) {
+		if s, ok := fichiers[f]; ok {
+			return []byte(s), nil
+		}
+		return nil, errors.New("absent")
+	}})
+}
+
+func TestConditionnel(t *testing.T) {
+	cas := []struct {
+		source, octets string
+	}{
+		// IFNDEF pose le défaut quand le symbole est absent
+		{" ORG $1000\n IFNDEF K\nK EQU 9\n ENDC\n FCB K\n", "09"},
+		// ... et le saute (sans « déjà défini ») quand le projet l'a défini avant
+		{" ORG $1000\nK EQU 5\n IFNDEF K\nK EQU 9\n ENDC\n FCB K\n", "05"},
+		// IFDEF vrai -> branche IF
+		{" ORG $1000\nF EQU 1\n IFDEF F\n FCB 1\n ELSE\n FCB 2\n ENDC\n", "01"},
+		// IFDEF faux -> branche ELSE
+		{" ORG $1000\n IFDEF F\n FCB 1\n ELSE\n FCB 2\n ENDC\n", "02"},
+		// imbrication : extérieur vrai, intérieur faux -> ELSE intérieur
+		{" ORG $1000\nA EQU 1\n IFDEF A\n FCB $AA\n IFDEF B\n FCB $BB\n ELSE\n FCB $CC\n ENDC\n ENDC\n", "AACC"},
+		// imbrication : extérieur faux -> intérieur entièrement sauté, ELSE extérieur
+		{" ORG $1000\nB EQU 1\n IFDEF A\n FCB $AA\n IFDEF B\n FCB $BB\n ENDC\n ELSE\n FCB $DD\n ENDC\n", "DD"},
+	}
+	for _, c := range cas {
+		r, err := fait(c.source)
+		if err != nil {
+			t.Errorf("%q : %v", c.source, err)
+			continue
+		}
+		m := r.Morceaux(256)
+		if len(m) == 0 || fmt.Sprintf("%X", m[0].Octets) != c.octets {
+			t.Errorf("%q : %X, %s attendu", c.source, m, c.octets)
+		}
+	}
+}
+
+func TestConditionnelInclude(t *testing.T) {
+	// un INCLUDE dans un bloc sauté ne doit rien émettre
+	r, err := faitN(map[string]string{
+		"a.asm":   " ORG $1000\n IFDEF NON\n INCLUDE \"inc.asm\"\n ENDC\n FCB 1\n",
+		"inc.asm": " FCB $EE\n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := r.Morceaux(256); len(m) != 1 || fmt.Sprintf("%X", m[0].Octets) != "01" {
+		t.Errorf("%X : l'INCLUDE sauté a émis du code", r.Morceaux(256))
+	}
+	// le même INCLUDE actif émet bien son code
+	r2, err := faitN(map[string]string{
+		"a.asm":   " ORG $1000\nOUI EQU 1\n IFDEF OUI\n INCLUDE \"inc.asm\"\n ENDC\n FCB 1\n",
+		"inc.asm": " FCB $EE\n",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := r2.Morceaux(256); len(m) != 1 || fmt.Sprintf("%X", m[0].Octets) != "EE01" {
+		t.Errorf("%X : l'INCLUDE actif n'a pas émis son code", r2.Morceaux(256))
+	}
+}
+
+func TestConditionnelFautes(t *testing.T) {
+	for source, motif := range map[string]string{
+		" IFDEF X\n FCB 1":       "sans ENDC",
+		" ELSE\n":                "ELSE sans",
+		" ENDC\n":                "ENDC sans",
+		" IFDEF\n FCB 1\n ENDC":  "symbole attendu",
+	} {
+		if _, err := fait(source + "\n"); err == nil || !strings.Contains(err.Error(), motif) {
+			t.Errorf("%q : %v, « %s » attendu", source, err, motif)
+		}
+	}
+}
