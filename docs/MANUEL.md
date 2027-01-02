@@ -9,6 +9,7 @@ JEU/
   dessins/*.spr  sprites      dessins/*.img  images
                  dessins/*.til  tuiles       dessins/*.map  cartes
                  dessins/*.mus  musiques     dessins/*.son  bruitages
+                 dessins/*.fil  objets 3D    dessins/*.dat  fichiers
   build/         résultat
 ```
 
@@ -264,6 +265,33 @@ A-4P A-2M C-3T
 ```
 
 Musique : nom et battements par pas ; instruments (signe, nom, volumes en hexadécimal) ; puis un pas par ligne : note, octave, instrument ; `....` rien, `====` coupure. Bruitage : par battement, période (fréquence = 109 375 / période ; 0 : pas de note), volume, bruit. Les commentaires après `;` sont lus, mais les éditeurs ne les gardent pas.
+
+## Objets 3D en fil de fer
+
+Pour un jeu vectoriel (objets qui tournent dans l'espace), la bibliothèque `objet3d.inc` tourne, place, projette et trace des objets en fil de fer. Un modèle est un fichier `dessins/*.fil`, en texte :
+
+```
+objet vaisseau
+point nez    60   0   0      ; X vers l'avant, Y de côté, Z vers le haut ; entiers de -255 à 255
+point aila    0  40 -10
+point ailb    0 -40 -10
+point queue -40   0  10
+trait nez aila queue ailb nez   ; ligne brisée reliant des points déjà nommés
+trait aila ailb
+```
+
+Un fichier peut tenir plusieurs `objet`. La forge en fait les tables (`NOM_d` pour `o3_modele`) et réserve ce qu'il faut ; pas d'outil extérieur. Limites : 63 points par objet, coordonnées de −255 à 255 ; tous les traits d'un objet sont de la même couleur ; pas de faces cachées.
+
+Côté programme, inclure `math.inc`, `trig.inc`, `view.inc`, `clip.inc`, `gfx.inc` et `objet3d.inc` ; ouvrir la fenêtre par `clip_init` puis régler `clip_ymin` (0 à 127). Poser `o3_modele` (sur `NOM_d`), `o3_sortie` (un tampon de 4 octets par point) et `o3_teinte`. L'objet est décrit par un bloc (pointé par `U`) : angle (lacet) et roulis en octets, puis distance, côté et hauteur en mots.
+
+| Entrée | Rôle |
+|---|---|
+| `o3_matrice` / `o3_matrice3` | prépare la rotation (lacet + roulis ; `matrice3` ajoute le tangage dans `A`) |
+| `o3_dessine` | trace tout objet, même très près ou derrière (coupe au plan proche si besoin) |
+| `o3_visible`, `o3_produits`, `o3_points`, `o3_liste` | chemin rapide, pour plusieurs objets bien devant |
+| `o3_glisse`, `o3_decale` | rejouent la forme de la trame précédente, déplacée, sans tout recalculer |
+
+Usage simple : `o3_matrice` (ou `o3_matrice3`), puis `o3_dessine`. Projection : `x = 128 + 256 × côté / distance`, de même pour la hauteur vers le haut.
 
 ## Fichiers de la disquette
 

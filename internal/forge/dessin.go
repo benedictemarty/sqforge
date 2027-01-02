@@ -272,13 +272,13 @@ type definition struct {
 
 // Dessins d'un projet, convertis.
 type Dessins struct {
-	source                                    strings.Builder // assembleur
-	sprites, images, cartes, musiques, effets []string
-	tuiles                                    []definition // JEU_TUILE
-	noms                                      []string     // adresses utiles au C
-	fichiers                                  []donnee
-	tableaux                                  []string // BASIC : ceux que #LIT et #GARDE nomment
-	volume                                    int      // numéro qui distingue la disquette du programme
+	source                                             strings.Builder // assembleur
+	sprites, images, cartes, musiques, effets, modeles []string
+	tuiles                                             []definition // JEU_TUILE
+	noms                                               []string     // adresses utiles au C
+	fichiers                                           []donnee
+	tableaux                                           []string // BASIC : ceux que #LIT et #GARDE nomment
+	volume                                             int      // numéro qui distingue la disquette du programme
 }
 
 func (d *Dessins) tuile(nom string) (int, bool) {
@@ -415,10 +415,28 @@ func prepare(p *Projet) (*Dessins, error) {
 			d.effets = append(d.effets, e.nom)
 		}
 	}
+	var mods []modeleFil
+	for _, f := range p.dessins(".fil") {
+		l, err := litModeles(f)
+		if err != nil {
+			return nil, err
+		}
+		mods = append(mods, l...)
+	}
+	if len(mods) > 0 {
+		points, prod := 0, 0
+		for _, m := range mods {
+			d.source.WriteString(m.source)
+			d.modeles = append(d.modeles, m.nom+"_d")
+			points, prod = max(points, m.points), max(prod, m.prod)
+		}
+		// une seule réservation, au plus gros objet ; o3_prod et O3_POINTS servent à objet3d.inc et au jeu
+		fmt.Fprintf(&d.source, "\nO3_POINTS EQU %d\no3_prod RMB %d\n", points, 6*prod)
+	}
 	if err := d.litFichiers(p); err != nil {
 		return nil, err
 	}
-	adresses := slices.Concat(d.images, d.cartes, d.musiques, d.effets, nomsDe(d.fichiers))
+	adresses := slices.Concat(d.images, d.cartes, d.musiques, d.effets, d.modeles, nomsDe(d.fichiers))
 	d.noms = append(d.noms, adresses...)
 	tous := slices.Concat(d.sprites, adresses)
 	for _, j := range jeux {
