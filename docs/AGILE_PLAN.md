@@ -253,6 +253,15 @@ But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et
 
 Épopée terminée (0.20.0 à 0.31.0) : `math.inc`, `trig.inc` (`sin8`/`cos8`/`sinx`/`cosx`), `view.inc` (`vp_k`/`persp1`/`rotation`/`rot_angle`/`rot_point`), `gfx.inc` (tracé + liste d'affichage anti-scintillement), `clip.inc`. De nouveaux besoins du portage viendraient en histoires à part.
 
+Gain mesuré par REBELWING après 0.31.0 : le calcul d'un TIE (54 points) passe de 139 678 à 103 419 cycles (−26 %), tests du portage inchangés.
+
+Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
+
+| Histoire | Intérêt |
+|---|---|
+| 8.6e `gfx.inc` : ranger octant et écarts de `gfx_seg` prêts à l'emploi dans la liste au moment de `dl_line`, au lieu de les recalculer au tracé et à l'effacement | `dl_trace` est le poste le plus lourd (49 822 cycles / 94 segments, ~265 par segment) ; coût : des octets par segment |
+| 8.9 `object3d.inc` : rotation en espace modèle (produits des coordonnées distinctes par la matrice une fois, puis sommes par point) — à spécifier quand REBELWING aura éprouvé l'interface | REBELWING mesure 31 133 cycles pour le même TIE avec deux axes de rotation |
+
 ### Divers
 
 | Histoire | Intérêt |
