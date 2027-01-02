@@ -24,6 +24,8 @@
 ;   o3_glisse    au lieu de matrice, produits et points : garde la forme du tour d'avant, suit le centre.
 ;   o3_decale    après o3_glisse, au lieu de o3_liste, si l'objet est entier dans l'écran aux deux tours.
 ;   o3_proche    au lieu de o3_points et o3_liste : trace avec coupe au plan proche.
+;   o3_forme     trait plat (U → nb traits puis x0,y0,x1,y1 en octets signés) agrandi (A seizièmes) autour
+;                de (o3_fx, o3_fy) : explosion, objet qui approche, titre qui grandit.
 ; Outils : o3_centre (U → objet ; D = x, X = y de son centre) ; o3_echelle (D = profondeur) puis o3_proj
 ;   (D = coordonnée → écran) ; o3_traceseg (segment o3_seg, 4 mots, découpé).
 ; Les autres noms sont internes.
@@ -652,6 +654,55 @@ o3_listec  ldx o3_modele                ; même chose, dans la couleur teinte
 .vide   puls x
         bra .note
 
+; --- forme : un trait plat donné autour de (0, 0), agrandi et posé autour d'un centre, ajouté au slot ---
+; U -> nombre de traits (octet), puis x0, y0, x1, y1 par trait (octets signés, autour de 0, 0).
+; A = taille en seizièmes (16 : taille d'origine). Couleur o3_teinte. Centre : o3_fx, o3_fy (mots).
+; U est avancé jusqu'après la forme ; chaque trait est découpé à la fenêtre, comme o3_traceseg.
+; Explosion, objet qui approche, titre qui grandit : la croissance et la durée restent au programme.
+o3_forme
+        sta o3_taille
+        lda ,u+
+        sta o3_nbr
+of_un   ldy #o3_seg
+        lda #4
+        sta o3_nbf
+of_val  ldx #o3_fx                      ; valeur paire (x0, x1) : centre x ; impaire (y0, y1) : centre y
+        lda o3_nbf
+        bita #1
+        beq of_c
+        ldx #o3_fy
+of_c    stx o3_ptr
+        lda ,u+                         ; une valeur signée autour de 0
+        pshs a
+        bpl of_pos
+        nega
+of_pos  ldb o3_taille
+        mul                             ; D = |valeur| * taille
+        lsra
+        rorb
+        lsra
+        rorb
+        lsra
+        rorb
+        lsra
+        rorb                            ; D = D / 16
+        tst ,s+
+        bpl of_plus
+        coma
+        comb
+        addd #1                         ; valeur négative : -(D)
+of_plus ldx o3_ptr
+        addd ,x                         ; + centre
+        std ,y++
+        dec o3_nbf
+        bne of_val
+        pshs u
+        jsr o3_traceseg
+        puls u
+        dec o3_nbr
+        bne of_un
+        rts
+
 ; --- traceseg : ajoute au slot courant le segment « seg » (x0, y0, x1, y1 : mots signés), couleur teinte ---
 o3_traceseg
         lda o3_seg
@@ -717,3 +768,9 @@ o3_pc   RMB 6                           ; (o3_pd doit suivre)
 o3_pd   RMB 6
 o3_pm   RMB 6
 o3_ecrit RMB 2
+o3_taille RMB 1                         ; o3_forme : taille en seizièmes, compteurs, centre
+o3_nbr  RMB 1
+o3_nbf  RMB 1
+o3_ptr  RMB 2
+o3_fx   RMB 2
+o3_fy   RMB 2

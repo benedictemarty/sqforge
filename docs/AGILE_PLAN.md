@@ -238,6 +238,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 | 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
 | 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
 
+## Itération 54, version 0.55.0 : o3_forme — trait plat agrandi depuis un centre (8.13)
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.13 `objet3d.inc` : `o3_forme` — trait plat (octets signés autour de 0,0) agrandi (taille en seizièmes) autour d'un centre `o3_fx`/`o3_fy`, ajouté au tracé, découpé à la fenêtre. Proposé par REBELWING, porté en généralisant le centre | `objet3d_test.go` `TestObjet3dForme` |
+
 ## Itération 53, version 0.54.0 : clip — rejet trivial couvert sur les quatre côtés (8.10)
 
 | Histoire | Vérifiée par |
@@ -396,6 +402,8 @@ Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 | 8.9 `objet3d.inc` : objets 3D fil de fer (rotation en espace modèle, projection, coupe au plan proche, glisse/décale) + modèles `dessins/*.fil` compilés par la forge — **livré 0.47.0** | livré ; interface éprouvée par REBELWING dans son jeu (leur ADR 0009) |
 | 8.10 `clip.inc` : sortie rapide pour un trait entièrement dedans ou entièrement d'un même côté dehors, valable pour toute fenêtre (sans `div32s`) — **déjà fourni par le port** (`clip_line` : acceptation triviale `ORA c1`, rejet trivial `ANDA c1`, avant tout `div32s`), **couverture rendue explicite pour les quatre côtés en 0.54.0** | REBELWING : tri manuel (fenêtre 0..255 seulement) faisait passer « découpage + liste » de 67 298 à 40 435 cycles / 94 segments ; la bibliothèque offre la version générale |
 | 8.12 `musique.inc` : moteur de bruitages multi-voies à priorités (demande REBELWING) — **complet**. 8.12a son_lance/son_stop, priorités, mélangeur arbitré (0.43.0) ; 8.12b son_fond/son_fond_v, fond en boucle qui reprend après un bruitage (0.44.0) ; 8.12c son_trame, avance sous l'interruption de trame (0.45.0) + correctif arrete | livré, validé par REBELWING sur son jeu (effets, priorités, volume du fond, interruption, coûts mesurés) |
+| 8.13 `objet3d.inc` : `o3_forme`, trait plat agrandi depuis un centre (explosion, objet qui approche, titre) — **livré 0.55.0** ; proposé par REBELWING (`gonfle`/`gonfle_c`), porté en généralisant le centre | livré ; REBELWING remplacera ses copies et dira si ses huit tests et ses cadences sont inchangés |
+| 8.14 `outils.inc` : message temporaire par-dessus une scène animée (`msg_lance`, `msg_trame`, `msg_x`/`y`/`teinte`/`fond`) — **proposé par REBELWING** (`annonce`/`messages`) ; réécrit le texte chaque tour car les traits le traversent | à faire ; utilise `ecris` d'`outils.inc` |
 | 8.12d `musique.inc` : alléger le chemin du fond (drapeau `fo_calme`, `joue` saute les trames stables) — **livré 0.46.0**, gains mesurés par REBELWING (combat 82 968 → 79 208, tranchée 78 095 → 75 336) | livré ; l'API n'a pas changé |
 
 ### Divers

@@ -291,8 +291,11 @@ Côté programme, inclure `math.inc`, `trig.inc`, `view.inc`, `clip.inc`, `gfx.i
 | `o3_dessine` | trace tout objet, même très près ou derrière (coupe au plan proche si besoin) |
 | `o3_visible`, `o3_produits`, `o3_points`, `o3_liste` | chemin rapide, pour plusieurs objets bien devant |
 | `o3_glisse`, `o3_decale` | rejouent la forme de la trame précédente, déplacée, sans tout recalculer |
+| `o3_forme` | un trait plat 2D (donné autour de 0,0 en octets signés) agrandi et placé autour d'un centre — explosion, objet qui approche, titre qui grandit |
 
 Usage simple : `o3_matrice` (ou `o3_matrice3`), puis `o3_dessine`. Projection : `x = 128 + 256 × côté / distance`, de même pour la hauteur vers le haut. L'exemple `objet3d` (une maison et une flèche qui tournent et traversent l'écran) montre la boucle complète avec la liste d'affichage anti-scintillement.
+
+`o3_forme` trace une figure plate (pas un modèle 3D) : `U` pointe le nombre de traits (un octet) puis `x0, y0, x1, y1` par trait, en octets signés autour de (0, 0) ; `A` est la taille en seizièmes (16 = taille d'origine) ; la couleur est `o3_teinte` et le centre `o3_fx`, `o3_fy` (deux mots). La croissance et la durée restent au programme — d'où une explosion, un objet qui approche ou un titre qui grandit.
 
 Dès qu'un projet a un `.fil`, la forge définit elle-même `O3_POINTS` (le plus gros objet) et réserve `o3_prod` : ne pas les redéfinir. Réserver le tampon `o3_sortie` (4 octets par point) **après** `INCLUDE "dessins.inc"`, pour que `O3_POINTS` soit déjà connu (`RMB 4*O3_POINTS`).
 

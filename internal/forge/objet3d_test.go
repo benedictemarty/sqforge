@@ -177,6 +177,44 @@ func TestObjet3dEcran(t *testing.T) {
 	}
 }
 
+// TestObjet3dForme : o3_forme agrandit un trait plat donné autour de (0,0) et le place autour d'un centre.
+func TestObjet3dForme(t *testing.T) {
+	t.Parallel()
+	const cx, cy, taille = 128, 128, 16 // taille 16 = échelle 1 : un carré de demi-côté 8
+	forme := "forme   FCB 4\n        FCB -8,-8,8,-8\n        FCB 8,-8,8,8\n        FCB 8,8,-8,8\n        FCB -8,8,-8,-8\n"
+	src := "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n        JSR clip_init\n" +
+		fmt.Sprintf("        LDA #BLANC\n        STA o3_teinte\n        LDD #%d\n        STD o3_fx\n        LDD #%d\n        STD o3_fy\n", cx, cy) +
+		fmt.Sprintf("        LDU #forme\n        LDA #%d\n        JSR o3_forme\nspin    BRA spin\n", taille) +
+		forme +
+		inclus("dessins", "objet3d", "math", "trig", "view", "clip", "gfx", "outils")
+	p := avecSource(t, "asm", src, "cube.fil", cubeFil)
+	e := ecranT(t, p)
+	pix := func(x, y int) byte {
+		if x < 0 || x > 255 || y < 0 || y > 255 {
+			return '.'
+		}
+		return e[255-y][x]
+	}
+	allume := func(x, y int) bool {
+		for dy := -1; dy <= 1; dy++ {
+			for dx := -1; dx <= 1; dx++ {
+				if pix(x+dx, y+dy) == '0' {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	for _, c := range [][2]int{{cx - 8, cy - 8}, {cx + 8, cy - 8}, {cx + 8, cy + 8}, {cx - 8, cy + 8}} {
+		if !allume(c[0], c[1]) {
+			t.Errorf("coin (%d,%d) du carré agrandi : rien d'allumé à côté", c[0], c[1])
+		}
+	}
+	if pix(cx, 250) == '0' {
+		t.Error("loin de la forme, l'écran devrait rester noir")
+	}
+}
+
 // TestObjet3dDemo : l'exemple objet3d se construit et trace bien un objet en fil de fer à l'écran.
 func TestObjet3dDemo(t *testing.T) {
 	t.Parallel()
