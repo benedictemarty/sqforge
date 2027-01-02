@@ -27,19 +27,36 @@ vpk_ok  clra                    ; D = profondeur normalisée - 256 = index dans 
         rts
 
 persp1  std m_a                 ; v signé
-        clra
-        ldb kk
-        std m_b                 ; K (positif, 0..255)
-        jsr mul16s              ; m_r = v * K (signé, 32 bits)
-        lda ps
-        adda #8                 ; nombre de décalages = 8 + s
+        ldb m_a+1               ; m_r = v * K : produit 16x8 en deux MUL (K = kk tient sur 8 bits),
+        lda kk                  ;   plus rapide que mul16s et identique au bit près
+        mul                     ; D = vl * K
+        std m_r+2               ; partiel de poids 1 (octets 2,3)
+        clr m_r
+        clr m_r+1
+        ldb m_a                 ; vh (octet haut, non signé pour l'instant)
+        lda kk
+        mul                     ; D = vhu * K (poids 256)
+        addd m_r+1
+        std m_r+1
+        bcc pp_nc
+        inc m_r                 ; retenue vers l'octet de poids fort
+pp_nc   tst m_a                 ; v négatif ? corriger : v_signé·K = v_nonsigné·K − 65536·K
+        bpl pp_sh
+        lda m_r+1
+        suba kk
+        sta m_r+1
+        lda m_r
+        sbca #0
+        sta m_r
+pp_sh   lda ps                  ; décaler de ps bits seulement (le décalage de 8 est la relecture de m_r+1)
+        beq pp_rd
 psr_l   asr m_r                 ; décalage arithmétique du résultat 32 bits, un bit à la fois
         ror m_r+1
         ror m_r+2
         ror m_r+3
         deca
         bne psr_l
-        ldd m_r+2               ; offset dans les 16 bits de poids faible
+pp_rd   ldd m_r+1               ; offset = (v·K) >> 8 décalé de ps, dans les 16 bits lus ici
         rts
 
 ; rotation : tourne le point (x,y) de l'angle A (256 pas par tour), dans le plan de la vue.
@@ -47,14 +64,26 @@ psr_l   asr m_r                 ; décalage arithmétique du résultat 32 bits, 
 ;   le décalage de 15, pas de troncature — corrige le biais que l'offset de persp1 montre). Résultat
 ;   dans rot_x et rot_y (mots 16 bits signés). A = angle ; X -> x puis y (deux mots signés, gros-boutien).
 ;   Nécessite "math.inc" ET "trig.inc". Modifie A, B, D, CC et le bloc de math ; X et U gardés.
-rotation PSHS A,B,X,U
-        TFR X,U                 ; U -> x, y
-        PSHS A                  ; garder l'angle (cos8 l'écrase)
+;   Pour une série de points de même angle (un objet entier), appeler rot_angle UNE fois puis rot_point
+;   par point : cos et sin ne sont alors calculés qu'une fois. rotation enchaîne les deux (API inchangée).
+rotation PSHS X                 ; garder le point pendant le calcul de l'angle
+        JSR rot_angle           ; A = angle -> rot_cs, rot_sn
+        PULS X                  ; récupérer le point
+        JMP rot_point           ; X -> point -> rot_x, rot_y (et RTS de rot_point)
+
+; rot_angle : A = angle -> calcule cos (rot_cs) et sin (rot_sn) une fois. X et U gardés.
+rot_angle PSHS A,X
         JSR cos8                ; D = cos(angle) en Q15
         STD rot_cs
-        PULS A
+        LDA ,S                  ; angle de nouveau (cos8 écrase A)
         JSR sin8                ; D = sin(angle) en Q15
         STD rot_sn
+        PULS A,X,PC
+
+; rot_point : X -> x, y (deux mots signés) -> rot_x, rot_y, pour l'angle préparé par rot_angle.
+;   Modifie A, B, D, CC et le bloc de math ; X et U gardés.
+rot_point PSHS A,B,X,U
+        TFR X,U                 ; U -> x, y
         LDD ,U                  ; x' = x·cos − y·sin
         STD m_a
         LDD rot_cs

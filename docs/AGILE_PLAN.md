@@ -195,6 +195,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.3b `trig.inc` : `sinx`/`cosx` interpolés (angle 16 bits, 65536 pas par tour) | `trig_test.go` (`TestSinx` : sin et cos, fraction, rebouclage) |
 
+## Itération 30, version 0.31.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.8 `view.inc` : accélérer `rotation` (`rot_angle`/`rot_point`, cos/sin une fois) et `persp1` (produit 16×8, décalage de 8 par relecture) — identique au bit près | `TestRotationSerie`, `TestRotation` et `TestView` inchangés |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -245,9 +251,7 @@ But : compléter le débogueur (déjà riche : points d'arrêt, pas à pas, regi
 
 But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et l'affichage vectoriel dont tout jeu 3D a besoin, éprouvés sur le portage REBELWING. Conception : `docs/adr/0007-bibliotheques-jeu.md`.
 
-| Histoire | Intérêt |
-|---|---|
-| 8.8 `view.inc` : accélérer `rotation` et `persp1` (mesuré par REBELWING, ~2 590 cycles/point) — `rot_angle`/`rot_point` (cos/sin une fois), `persp1` décalage de 8 par relecture + produit 16×8 | 3,9 images/s pour un seul objet de 54 points |
+Épopée terminée (0.20.0 à 0.31.0) : `math.inc`, `trig.inc` (`sin8`/`cos8`/`sinx`/`cosx`), `view.inc` (`vp_k`/`persp1`/`rotation`/`rot_angle`/`rot_point`), `gfx.inc` (tracé + liste d'affichage anti-scintillement), `clip.inc`. De nouveaux besoins du portage viendraient en histoires à part.
 
 ### Divers
 

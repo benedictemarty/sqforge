@@ -1,6 +1,10 @@
 # 0007 : bibliothèques de jeu (calcul, vecteurs)
 
-Date : 2027-01-02. État : accepté. Livré : 8.1 multiplication (0.20.0) ; 8.3 sinus/cosinus `sin8`/`cos8` (0.21.0) ; 8.4 perspective `vp_k`/`persp1` (0.22.0) ; 8.2 division `div32s` (0.23.0) ; 8.6a tracé de segment `dl_line` (0.24.0) ; 8.6b liste d'affichage à slots (0.25.0) ; 8.7 rotation `rotation` (0.26.0) ; 8.6c correctif scintillement (0.27.0) ; 8.5 découpage `clip.inc` (0.28.0) ; 8.6d affinage anti-scintillement (0.29.0) ; 8.3b `sinx`/`cosx` interpolés (0.30.0). Épopée 8 close côté lib ; reste à profiler `rotation`/`persp1` (demande REBELWING).
+Date : 2027-01-02. État : accepté. Livré : 8.1 multiplication (0.20.0) ; 8.3 sinus/cosinus `sin8`/`cos8` (0.21.0) ; 8.4 perspective `vp_k`/`persp1` (0.22.0) ; 8.2 division `div32s` (0.23.0) ; 8.6a tracé de segment `dl_line` (0.24.0) ; 8.6b liste d'affichage à slots (0.25.0) ; 8.7 rotation `rotation` (0.26.0) ; 8.6c correctif scintillement (0.27.0) ; 8.5 découpage `clip.inc` (0.28.0) ; 8.6d affinage anti-scintillement (0.29.0) ; 8.3b `sinx`/`cosx` interpolés (0.30.0) ; 8.8 accélération `rotation`/`persp1` (0.31.0). Épopée 8 close.
+
+Accélération 0.31.0 (demande REBELWING, ~2 590 cycles/point, 3,9 images/s pour un objet de 54 points ; résultats identiques au bit près, vérifiés par les tests existants inchangés) :
+- `rotation` est scindée en `rot_angle` (A = angle → `rot_cs`/`rot_sn` une fois) et `rot_point` (X → point, par point) ; `rotation` les enchaîne, API inchangée. Un objet de N points ne calcule plus cos/sin que 1 fois au lieu de N (`TestRotationSerie`).
+- `persp1` : le produit v·kk se fait en deux MUL (16×8, kk tient sur 8 bits) au lieu de `mul16s` (quatre MUL + correction de signe), avec correction de signe pour v négatif ; et le décalage de 8 bits devient la relecture de `m_r+1` au lieu de la lecture de `m_r+2`, ne laissant que `ps` tours de boucle au lieu de 8 + `ps`.
 
 `sinx`/`cosx` (trig.inc, après math.inc) : angle sur 16 bits (octet haut = pas entier, octet bas = fraction), 65536 pas par tour. Interpolation linéaire entre `sintab[idx]` et `sintab[idx+1]` (index rebouclé) : delta = s1 − s0, résultat = s0 + (delta·fraction) >> 8 via `mul16s`, le décalage de 8 étant une relecture de `m_r+1`. `sin8`/`cos8` restent autonomes (sans math.inc).
 

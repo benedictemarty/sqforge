@@ -145,6 +145,45 @@ func TestRotation(t *testing.T) {
 	}
 }
 
+// TestRotationSerie vérifie le motif rapide d'un objet entier : rot_angle appelé une fois pour l'angle,
+// puis rot_point par point. Le résultat doit être identique à rotation point par point.
+func TestRotationSerie(t *testing.T) {
+	const a = 40
+	pts := []struct{ x, y int16 }{
+		{100, 0}, {0, 100}, {-100, 0}, {0, -100}, {120, 80}, {-60, 150}, {200, -200},
+	}
+	var prog strings.Builder
+	prog.WriteString("        INCLUDE \"depart.inc\"\ndebut\n")
+	fmt.Fprintf(&prog, "        LDA #%d\n        JSR rot_angle\n", a)
+	var voulus []int
+	ordres := []string{"300"}
+	for k, p := range pts {
+		buf := 0xC600 + 4*k
+		fmt.Fprintf(&prog,
+			"        LDD #$%04X\n        STD pt%d\n        LDD #$%04X\n        STD pt%d+2\n        LDX #pt%d\n        JSR rot_point\n        LDD rot_x\n        STD $%04X\n        LDD rot_y\n        STD $%04X\n",
+			uint16(p.x), k, uint16(p.y), k, k, buf, buf+2)
+		rx, ry := rotationRef(a, p.x, p.y)
+		voulus = append(voulus, int(byte(uint16(rx)>>8)), int(byte(uint16(rx))), int(byte(uint16(ry)>>8)), int(byte(uint16(ry))))
+		ordres = append(ordres, fmt.Sprintf("m:%X", buf), fmt.Sprintf("m:%X", buf+1), fmt.Sprintf("m:%X", buf+2), fmt.Sprintf("m:%X", buf+3))
+	}
+	prog.WriteString("spin    BRA spin\n")
+	for k := range pts {
+		fmt.Fprintf(&prog, "pt%d     RMB 4\n", k)
+	}
+	prog.WriteString("        INCLUDE \"math.inc\"\n        INCLUDE \"trig.inc\"\n        INCLUDE \"view.inc\"\n")
+	p := avecSource(t, "asm", prog.String())
+	lus := cartoucheT(t, p, ordres...)
+	for k, pt := range pts {
+		rx, ry := rotationRef(a, pt.x, pt.y)
+		if lus[4*k] != voulus[4*k] || lus[4*k+1] != voulus[4*k+1] {
+			t.Errorf("rot_point(a=%d, %d,%d) x' : lu %02X%02X, voulu %04X", a, pt.x, pt.y, lus[4*k], lus[4*k+1], uint16(rx))
+		}
+		if lus[4*k+2] != voulus[4*k+2] || lus[4*k+3] != voulus[4*k+3] {
+			t.Errorf("rot_point(a=%d, %d,%d) y' : lu %02X%02X, voulu %04X", a, pt.x, pt.y, lus[4*k+2], lus[4*k+3], uint16(ry))
+		}
+	}
+}
+
 func TestView(t *testing.T) {
 	cas := []struct {
 		v int16
