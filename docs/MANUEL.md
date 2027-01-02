@@ -295,6 +295,7 @@ Commencer par `INCLUDE "depart.inc"`, qui va à l'étiquette `debut`. Finir par 
 | `trig.inc` | `sin8`, `cos8` : A = angle (256 pas par tour) → D = sinus/cosinus en Q15 |
 | `view.inc` | perspective et rotation 3D (après `math.inc` et `trig.inc`) : `vp_k` (D = profondeur ≥ 256) puis `persp1` (D = coordonnée vue → D = offset écran, à centrer) ; `rotation` (A = angle, X → x,y 16 bits → `rot_x`, `rot_y`) |
 | `gfx.inc` | segments vectoriels (après `prepare`) : `dl_line` (trace un segment, couleur dans A, X → x0,y0,x1,y1) ; liste d'affichage anti-scintillement à slots : `gfx_lists`, `dl_begin`, `dl_slot`, `dl_recopie`, `dl_flush` |
+| `clip.inc` | découpage de segments (après `math.inc`) : `clip_init` (fenêtre 0..255) ou `clip_xmin/xmax/ymin/ymax` ; `clip_line` (X → 4 mots signés → `clip_seg` 4 octets + `clip_vis`) |
 | `outils.inc` | `prepare`, `efface`, `attente`, `trame`, `carre`, `ecris`, `dessin`, `touches`, `note`, `silence`, `son` |
 
 L'usage de chaque routine est au-dessus d'elle, dans `biblio/asm`. Le plus souvent : A = x, B = y, X = données, et la couleur dans la variable `couleur` (constantes `BLANC` à `NOIR`).

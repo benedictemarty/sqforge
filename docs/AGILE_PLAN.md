@@ -177,6 +177,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.6c `gfx.inc` : correctif scintillement de `dl_flush` — marquer/effacer/re-tracer en trois temps, slots employés seulement (défaut mesuré par REBELWING) | `gfx_test.go` (décor + deux mobiles) |
 
+## Itération 27, version 0.28.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.5 `biblio/asm/clip.inc` : découpage Cohen-Sutherland à fenêtre réglable (`clip_init`, `clip_line`) | `clip_test.go` (dedans, dehors, chaque bord, diagonales, fenêtre réduite) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -229,8 +235,8 @@ But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et
 
 | Histoire | Intérêt |
 |---|---|
+| 8.6d `gfx.inc` : `dl_recopie` marque le slot « inchangé » d'office ; scinder `dl_flush` en `dl_compare` (avant `trame`) / `dl_trace` (après) | scintillement résiduel avec un décor fixe après les mobiles (mesuré par REBELWING) |
 | 8.3b `trig.inc` : `sinx`/`cosx` (interpolés, demi-pas) | orientations plus fines que 256 pas |
-| 8.5 `clip.inc` : découpage Cohen-Sutherland à fenêtre réglable | segments hors écran |
 
 ### Divers
 
