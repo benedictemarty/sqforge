@@ -215,8 +215,11 @@ Le circuit de son a trois voies. Une **musique** (`.mus`) les occupe toutes ; un
 | `son_stop` | `B` = voie | arrête le bruitage et le fond de la voie ; la musique la reprend |
 | `son_fond` | `X` = `.son`, `B` = voie, `A` = volume (0 = muet, 15 = plein) | installe un **bruitage de fond en boucle** sur la voie, à la priorité la plus basse (souffle, moteur…) ; un bruitage lancé par-dessus le couvre, puis le fond **reprend tout seul** à la fin |
 | `son_fond_v` | `B` = voie, `A` = volume | change le volume du fond en marche |
+| `son_trame` | — | fait avancer le son **tout seul** sous l'interruption de trame de l'EF9365 |
 
 Le bruit (un seul générateur) et le mélangeur vont à la voie active la plus prioritaire qui en demande ; chaque voie active son propre bruit dans le mélangeur. `bruitage X` équivaut à `son_lance` sur la voie C à la priorité 0.
+
+**Avance automatique** : `son_trame` installe une routine qui, à chaque trame, appelle `joue` puis remet le circuit de son sur le registre 14 (celui que lit `touches` pour la manette). À appeler **après `prepare`**. Une fois en place : ne plus appeler `joue` soi-même, et laisser `cadence` à 1 (un battement par trame). Un programme qui a lui aussi besoin de l'interruption de trame ($EFFA) doit chaîner : garder l'ancien contenu du vecteur et l'appeler depuis sa propre routine.
 
 ### L'éditeur de musique
 

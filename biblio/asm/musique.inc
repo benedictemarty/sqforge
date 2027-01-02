@@ -37,6 +37,10 @@ arrete  PSHS D,X
         CLR ,X
         CLR 1,X
         CLR 2,X
+        LDX #fo_on              ; coupe aussi les fonds en boucle
+        CLR ,X
+        CLR 1,X
+        CLR 2,X
         JSR silence
         PULS D,X,PC
 
@@ -100,6 +104,25 @@ son_fond_v PSHS X
         LDX #fo_vol
         STA B,X
         PULS X,PC
+
+; installe l'avance automatique sous l'interruption de trame de l'EF9365 ; à appeler APRÈS « prepare »
+; une fois en place, « joue » est appelé à chaque trame : ne plus l'appeler soi-même, et laisser « cadence » à 1
+; un programme qui vise aussi $EFFA doit chaîner : garder l'ancien contenu du vecteur et l'appeler depuis sa propre routine
+son_trame PSHS D,X
+        LDX #son_int
+        STX $EFFA               ; vecteur d'interruption de trame du Squale
+        LDA CTRL1               ; garde ce que « prepare » a posé (3) et ajoute le bit 5
+        ORA #$20
+        STA CTRL1
+        ANDCC #$EF              ; autorise l'interruption
+        PULS D,X,PC
+
+; routine d'interruption de trame : acquitte, avance d'un battement, remet le son sur le registre 14 (manette)
+son_int LDA EF                  ; la lecture de l'état acquitte l'interruption de trame
+        JSR joue
+        LDA #14                 ; « touches » lit le registre 14 ; on l'y laisse, au cas d'une préemption entre STA AYREG et LDB AYVAL
+        STA AYREG
+        RTI
 
 ; compat : un bruitage sur la voie C (2), priorité 0 ; X = .son
 bruitage PSHS D

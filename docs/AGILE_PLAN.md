@@ -238,6 +238,13 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 | 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
 | 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
 
+## Itération 44, version 0.45.0 : avance sous l'interruption de trame (8.12c) + correctif arrete
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.12c `musique.inc` : `son_trame` installe l'avance du son sous l'interruption de trame EF9365 ($EFFA, bit 5 de CTRL1, après `prepare`) ; la routine acquitte (lit EF), appelle `joue`, remet AYREG à 14 (protège `touches`) ; chaînage documenté ; `cadence` reste à 1, plus d'appel manuel à `joue`. Épopée 8.12 complète | `TestSonTrame` (le son avance seul, boucle `BRA ici`, sans appel à `joue`) |
+| Correctif `musique.inc` : `arrete` coupe aussi les fonds (`fo_on` remis à 0) — défaut de 0.44.0 repéré par REBELWING | `TestSonArrete` |
+
 ## Itération 43, version 0.44.0 : bruitage de fond en boucle (8.12b)
 
 | Histoire | Vérifiée par |
@@ -331,7 +338,8 @@ Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 |---|---|
 | 8.9 `object3d.inc` : rotation en espace modèle (produits des coordonnées distinctes par la matrice une fois, puis sommes par point) — à spécifier quand REBELWING aura éprouvé l'interface (première version dans son projet, pas encore stable, manque le découpage en profondeur) | REBELWING mesure 31 133 cycles pour le même TIE avec deux axes de rotation |
 | 8.10 `clip.inc` : sortie rapide pour un trait entièrement dedans ou entièrement d'un même côté dehors, valable pour toute fenêtre (sans `div32s`) | REBELWING : tri manuel (fenêtre 0..255 seulement) fait passer « découpage + liste » de 67 298 à 40 435 cycles / 94 segments |
-| 8.12 `musique.inc` : moteur de bruitages multi-voies à priorités (demande REBELWING). 8.12a son_lance/son_stop, priorités, mélangeur arbitré (livré 0.43.0) ; 8.12b `son_fond`/`son_fond_v`, fond en boucle qui reprend après un bruitage par-dessus (livré 0.44.0). Reste 8.12c `son_trame` (avance sous l'interruption de trame EF9365, AYREG remis à 14 en sortie, après `prepare` ; `cadence` doit rester à 1 et le programme ne plus appeler `joue`) | REBELWING remplacera son propre lecteur `son.inc` une fois les deux restants livrés ; effets au format `.son` inchangé |
+| 8.12 `musique.inc` : moteur de bruitages multi-voies à priorités (demande REBELWING) — **complet**. 8.12a son_lance/son_stop, priorités, mélangeur arbitré (0.43.0) ; 8.12b son_fond/son_fond_v, fond en boucle qui reprend après un bruitage (0.44.0) ; 8.12c son_trame, avance sous l'interruption de trame (0.45.0) + correctif arrete | livré, validé par REBELWING sur son jeu (effets, priorités, volume du fond, interruption, coûts mesurés) |
+| 8.12d (optionnel) `musique.inc` : alléger le chemin du fond, signalé par REBELWING (le fond tourne presque tout le temps : tranchée 75 027 → 78 095 cycles/tour avec le fond par le moteur). Pistes : mettre le volume à l'échelle seulement quand le pas ou le réglage change ; ne rien réécrire dans l'AY quand le battement est identique au précédent et que rien d'autre ne joue | à mesurer (non bloquant ; l'API ne change pas) |
 
 ### Divers
 

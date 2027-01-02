@@ -316,6 +316,49 @@ func TestSonFond(t *testing.T) {
 	})
 }
 
+// arrete coupe aussi les fonds en boucle (pas seulement la musique et les bruitages ponctuels).
+func TestSonArrete(t *testing.T) {
+	t.Parallel()
+	p := avecSource(t, "asm", "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n"+
+		"        LDX #souf\n        LDA #15\n        LDB #2\n        JSR son_fond\n"+
+		"        LDB #5\nb1      JSR trame\n        JSR joue\n        DECB\n        BNE b1\n"+ // cinq battements de fond
+		"        JSR arrete\n"+
+		"boucle  JSR trame\n        JSR joue\n        BRA boucle\n"+inclus("dessins", "sprites", "musique", "outils"), "x.son", "effet souf\n0 15 31\n")
+	r := parOnze(cartoucheT(t, p, "1", "a:40"))
+	vu := false
+	for _, b := range r {
+		if b[10] == 15 {
+			vu = true
+		}
+	}
+	vrai(t, "le fond a bien joué d'abord", vu)
+	fin, muet := r[len(r)-5:], true
+	for _, b := range fin {
+		if b[10] != 0 {
+			muet = false
+		}
+	}
+	vrai(t, fmt.Sprint("arrete coupe le fond ", fin), muet)
+}
+
+// son_trame : l'interruption de trame avance le son toute seule, sans que le programme appelle « joue ».
+func TestSonTrame(t *testing.T) {
+	t.Parallel()
+	p := avecSource(t, "asm", "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n"+
+		"        LDX #tr\n        LDA #15\n        LDB #0\n        JSR son_fond\n"+ // fond voie A, plein volume
+		"        JSR son_trame\n"+
+		"ici     BRA ici\n"+inclus("dessins", "sprites", "musique", "outils"), "x.son", "effet tr\n0 5 0\n0 9 0\n0 13 0\n")
+	r := parOnze(cartoucheT(t, p, "1", "a:40"))
+	i := -1
+	for k := 0; k+2 < len(r); k++ { // le fond avance 5, 9, 13 sur la voie A alors que la boucle ne fait que « BRA ici »
+		if r[k][8] == 5 && r[k+1][8] == 9 && r[k+2][8] == 13 {
+			i = k
+			break
+		}
+	}
+	vrai(t, fmt.Sprint("l'interruption de trame avance le son sans appel à joue ", r), i >= 0)
+}
+
 // Le joueur laisse l'essentiel de l'image au jeu : trois voies, arpège et bruit.
 func TestCoutDuJoueur(t *testing.T) {
 	t.Parallel()
