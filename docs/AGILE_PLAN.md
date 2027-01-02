@@ -259,7 +259,7 @@ But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et
 
 Bibliothèques livrées (0.20.0 à 0.32.0) : `math.inc`, `trig.inc` (`sin8`/`cos8`/`sinx`/`cosx`), `view.inc` (`vp_k`/`persp1`/`rotation`/`rot_angle`/`rot_point`), `gfx.inc` (tracé + liste d'affichage anti-scintillement, segments pré-calculés), `clip.inc`. Restent des optimisations et briques candidates ci-dessous, issues des mesures du portage.
 
-Gain mesuré par REBELWING après 0.31.0 : le calcul d'un TIE (54 points) passe de 139 678 à 103 419 cycles (−26 %), tests du portage inchangés.
+Gains mesurés par REBELWING : après 0.31.0, le calcul d'un TIE (54 points) passe de 139 678 à 103 419 cycles (−26 %). Après 0.32.0, pour trois objets de 30 segments, `dl_trace` tombe de 36 568 à 22 006 cycles (−40 %) tandis que la construction de liste monte de 41 093 à 50 915 (le pré-calcul s'y déplace) ; bilan du tour 112 099 → 106 627 (7,8 → 8,2 images/s), et les images aux objets incomplets passent de 23 % à 15 %. Tests du portage inchangés dans les deux cas.
 
 Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 
@@ -267,7 +267,8 @@ Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 |---|---|
 | 8.9 `object3d.inc` : rotation en espace modèle (produits des coordonnées distinctes par la matrice une fois, puis sommes par point) — à spécifier quand REBELWING aura éprouvé l'interface (première version dans son projet, pas encore stable, manque le découpage en profondeur) | REBELWING mesure 31 133 cycles pour le même TIE avec deux axes de rotation |
 | 8.10 `clip.inc` : sortie rapide pour un trait entièrement dedans ou entièrement d'un même côté dehors, valable pour toute fenêtre (sans `div32s`) | REBELWING : tri manuel (fenêtre 0..255 seulement) fait passer « découpage + liste » de 67 298 à 40 435 cycles / 94 segments |
-| Assemblage conditionnel (`internal/asm`) : `IFDEF`/`IFNDEF`/`ELSE`/`ENDC`, pour qu'un projet règle un paramètre de bibliothèque (p. ex. `GFX_SEGMAX`) avant l'`INCLUDE` | aujourd'hui la valeur par défaut est figée dans la bibliothèque (demande REBELWING) |
+| 8.11 `gfx.inc` : « `dl_recopie` décalée » — reprendre le slot précédent en lui appliquant un déplacement dx, dy, sans recalcul d'octant ni d'écarts (objet qui glisse sans tourner, entièrement à l'écran aux deux tours) | la construction de liste est devenue l'étape la plus lourde ; `gfx_calc` est refait à chaque tour même pour un simple déplacement (piste REBELWING, à éprouver chez eux d'abord) |
+| Assemblage conditionnel (`internal/asm`) : `IFDEF`/`IFNDEF`/`ELSE`/`ENDC`, pour qu'un projet règle un paramètre de bibliothèque (p. ex. `GFX_SEGMAX`) avant l'`INCLUDE` | aujourd'hui la valeur par défaut est figée dans la bibliothèque ; non urgent pour REBELWING |
 
 ### Divers
 
