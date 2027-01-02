@@ -1,0 +1,54 @@
+{
+  "name": "sqforge",
+  "displayName": "SqForge",
+  "description": "Édition d'un projet SqForge (assembleur 6809, C, BASIC) hors de l'atelier : propositions, survol, fautes, définition, usages et renommage, servis par « sqforge lsp ».",
+  "version": "0.39.0",
+  "publisher": "sqforge",
+  "license": "EUPL-1.2",
+  "engines": {
+    "vscode": "^1.75.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "extension.js",
+  "activationEvents": [
+    "workspaceContains:**/sqforge.toml"
+  ],
+  "contributes": {
+    "languages": [
+      {
+        "id": "sqforge-asm",
+        "aliases": [
+          "Assembleur 6809 (SqForge)"
+        ],
+        "extensions": [
+          ".asm",
+          ".inc"
+        ]
+      },
+      {
+        "id": "sqforge-basic",
+        "aliases": [
+          "BASIC (SqForge)"
+        ],
+        "extensions": [
+          ".bas"
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "SqForge",
+      "properties": {
+        "sqforge.chemin": {
+          "type": "string",
+          "default": "sqforge",
+          "description": "Chemin de l'exécutable sqforge (par défaut « sqforge » dans le PATH)."
+        }
+      }
+    }
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1"
+  }
+}

@@ -103,6 +103,8 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 
 `sqforge lsp` ouvre un serveur de langage (LSP) sur l'entrée/sortie standard, pour éditer un projet sqforge dans un éditeur compatible (VS Code…) sans l'atelier. Il donne, dans les trois langages, les **propositions** (mots du langage, ressources et bibliothèques du projet), le **survol** qui explique un mot, les **fautes** pendant la frappe (la même construction que l'atelier), l'**aller à la définition**, la **liste des usages** d'un symbole à travers les sources du projet et de ses bibliothèques, et le **renommage** d'un symbole partout dans le projet. Le renommage ne touche que les fichiers du projet : un symbole défini dans une bibliothèque partagée n'y est pas renommable (il faudrait le renommer dans la bibliothèque, pour tous les projets qui s'en servent), et la demande est alors refusée. Le projet est celui qui contient le `sqforge.toml` au-dessus du fichier ouvert.
 
+Pour VS Code, l'extension minimale `editeur-vscode/` branche ce serveur : `npm install` dans ce dossier (elle dépend de `vscode-languageclient`), `sqforge` accessible dans le `PATH` (ou réglé par `sqforge.chemin`), puis « Run Extension » (F5) ou un paquet `.vsix`. Elle s'active dès qu'un dossier ouvert contient un `sqforge.toml`, sur les fichiers `.asm`, `.inc`, `.c`, `.h` et `.bas`. Toute l'intelligence reste dans le serveur ; l'extension ne fait que le lancer.
+
 ### La machine et le débogueur
 
 **Lancer** démarre le programme dans la machine de l'atelier, à droite. Un clic sur l'écran lui donne le clavier. Manette : celle du PC, ou le pavé numérique (8, 2, 4, 6 ; 0 pour tirer). **Déboguer** démarre de même, mais s'arrête à la première ligne.

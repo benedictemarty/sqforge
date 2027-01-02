@@ -238,6 +238,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 | 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
 | 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
 
+## Itération 38, version 0.39.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 4.4 Extension VS Code minimale (`editeur-vscode/` : manifeste + `extension.js`) qui lance `sqforge lsp` via `vscode-languageclient` et le branche sur les fichiers `.asm`/`.inc`/`.c`/`.h`/`.bas` d'un projet (activation sur présence de `sqforge.toml`). Aucune logique métier dans l'extension : tout vient du serveur. Réglage `sqforge.chemin` pour l'exécutable | `tests/test_vscode.js` (manifeste ; `activate()` simulant `vscode`/`vscode-languageclient` branche bien `sqforge lsp` sur les cinq extensions ; smoke test du handshake `initialize` du binaire) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -248,7 +254,6 @@ But : remplacer l'outillage à base d'expressions régulières par du sémantiqu
 
 | Histoire | Intérêt |
 |---|---|
-| 4.4 J'édite mon projet sqforge dans VS Code via une extension minimale qui branche le serveur | édition agnostique, hors atelier |
 | 4.5 L'atelier consomme le même serveur que VS Code, sans double implémentation | une seule source de vérité pour l'outillage |
 
 ### Épopée 5 — Automatisation de bout en bout (pilotage headless)
