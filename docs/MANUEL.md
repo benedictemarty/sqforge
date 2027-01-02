@@ -101,7 +101,7 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 
 ### Éditer hors de l'atelier (serveur de langage)
 
-`sqforge lsp` ouvre un serveur de langage (LSP) sur l'entrée/sortie standard, pour éditer un projet sqforge dans un éditeur compatible (VS Code…) sans l'atelier. Il donne, dans les trois langages, les **propositions** (mots du langage, ressources et bibliothèques du projet), le **survol** qui explique un mot, et les **fautes** pendant la frappe (la même construction que l'atelier). Le projet est celui qui contient le `sqforge.toml` au-dessus du fichier ouvert.
+`sqforge lsp` ouvre un serveur de langage (LSP) sur l'entrée/sortie standard, pour éditer un projet sqforge dans un éditeur compatible (VS Code…) sans l'atelier. Il donne, dans les trois langages, les **propositions** (mots du langage, ressources et bibliothèques du projet), le **survol** qui explique un mot, les **fautes** pendant la frappe (la même construction que l'atelier), l'**aller à la définition** et la **liste des usages** d'un symbole à travers les sources du projet et de ses bibliothèques. Le projet est celui qui contient le `sqforge.toml` au-dessus du fichier ouvert.
 
 ### La machine et le débogueur
 

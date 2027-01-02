@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/url"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -132,6 +134,8 @@ func (s *serveurLangage) traite(m messageRPC) {
 				"textDocumentSync":   1, // Full
 				"completionProvider": map[string]any{},
 				"hoverProvider":      true,
+				"definitionProvider": true,
+				"referencesProvider": true,
 			},
 			"serverInfo": map[string]any{"name": "sqforge", "version": sqforge.Version},
 		})
@@ -171,6 +175,10 @@ func (s *serveurLangage) traite(m messageRPC) {
 		s.completion(m.ID, m.Params)
 	case "textDocument/hover":
 		s.hover(m.ID, m.Params)
+	case "textDocument/definition":
+		s.allerDefinition(m.ID, m.Params)
+	case "textDocument/references":
+		s.listerUsages(m.ID, m.Params)
 	}
 }
 
@@ -396,4 +404,189 @@ func projetDeChemin(f string) (dossier, relatif string, ok bool) {
 		}
 		d = parent
 	}
+}
+
+// uriDeChemin : l'URI file:// d'un chemin local.
+func uriDeChemin(f string) string {
+	a, err := filepath.Abs(f)
+	if err != nil {
+		a = f
+	}
+	return "file://" + filepath.ToSlash(a)
+}
+
+// ---------- définition et usages (étape 4.2) ----------
+
+// Un symbole est défini là où la forge reconnaît déjà une déclaration : étiquette ou EQU en assembleur,
+// fonction ou #define en C, LABEL en BASIC, et nom de ressource dans dessins/.
+var (
+	reDefAsm    = re(`(?m)^([A-Za-z_]\w*)\b`)                              // identifiant en colonne 0 (étiquette ou EQU)
+	reDefFoncC  = re(`(?m)^(?:static\s+)?[A-Za-z_]\w*\s+\**([A-Za-z_]\w*)\s*\(`) // définition ou prototype de fonction
+	reDefine    = re(`(?m)^#define\s+([A-Za-z_]\w*)`)
+	reIdentSeul = re(`^[A-Za-z_]\w*$`)
+)
+
+func regexDef(ext string) []*regexp.Regexp {
+	switch ext {
+	case ".asm", ".inc":
+		return []*regexp.Regexp{reDefAsm}
+	case ".c", ".h":
+		return []*regexp.Regexp{reDefFoncC, reDefine}
+	case ".bas":
+		return []*regexp.Regexp{reLabelDebut} // groupe 2 = le nom
+	}
+	return nil
+}
+
+type lieu struct {
+	uri             string
+	ligne, col, lon int // 0-based
+}
+
+func lieuLSP(l lieu) map[string]any {
+	return map[string]any{"uri": l.uri, "range": map[string]any{
+		"start": map[string]any{"line": l.ligne, "character": l.col},
+		"end":   map[string]any{"line": l.ligne, "character": l.col + l.lon},
+	}}
+}
+
+// ligneCol convertit un décalage en octets en (ligne, colonne), à partir de zéro.
+func ligneCol(texte string, decalage int) (int, int) {
+	ligne, debut := 0, 0
+	for i := 0; i < decalage && i < len(texte); i++ {
+		if texte[i] == '\n' {
+			ligne++
+			debut = i + 1
+		}
+	}
+	return ligne, decalage - debut
+}
+
+// fichiersSource : les sources du projet et de ses bibliothèques.
+func fichiersSource(d string) []string {
+	var dirs []string
+	if p, err := Ouvre(d); err == nil {
+		dirs = p.dossiersSrc()
+	} else {
+		dirs = []string{filepath.Join(d, "src")}
+	}
+	var r []string
+	for _, dir := range dirs {
+		for _, ext := range []string{"*.asm", "*.inc", "*.c", "*.h", "*.bas"} {
+			g, _ := filepath.Glob(filepath.Join(dir, ext))
+			r = append(r, g...)
+		}
+	}
+	return r
+}
+
+// texteSource rend le texte d'un fichier, en préférant la version ouverte dans l'éditeur.
+func texteSource(f string, docs map[string]string) string {
+	if t, ok := docs[uriDeChemin(f)]; ok {
+		return t
+	}
+	return lisTout(f)
+}
+
+// definitions : où « mot » est défini, dans les sources et les ressources du projet.
+func definitions(d string, docs map[string]string, mot string) []lieu {
+	var r []lieu
+	for _, f := range fichiersSource(d) {
+		texte, uri := texteSource(f, docs), uriDeChemin(f)
+		for _, re := range regexDef(filepath.Ext(f)) {
+			nom := 1
+			if re == reLabelDebut {
+				nom = 2
+			}
+			for _, g := range re.FindAllStringSubmatchIndex(texte, -1) {
+				if a, b := g[2*nom], g[2*nom+1]; a >= 0 && texte[a:b] == mot {
+					l, c := ligneCol(texte, a)
+					r = append(r, lieu{uri, l, c, len(mot)})
+				}
+			}
+		}
+	}
+	for _, x := range ressources(d) { // ressources du projet (celles des bibliothèques n'ont pas de fichier ouvrable)
+		if x.N == mot || slices.Contains(x.X, mot) {
+			ligne := x.L - 1
+			if ligne < 0 {
+				ligne = 0
+			}
+			r = append(r, lieu{uriDeChemin(filepath.Join(d, filepath.FromSlash(x.F))), ligne, 0, len(mot)})
+		}
+	}
+	return r
+}
+
+// usages : toutes les occurrences de « mot » comme jeton entier, dans les sources.
+func usages(d string, docs map[string]string, mot string) []lieu {
+	if !reIdentSeul.MatchString(mot) {
+		return nil
+	}
+	motRe := re(`\b` + regexp.QuoteMeta(mot) + `\b`)
+	var r []lieu
+	for _, f := range fichiersSource(d) {
+		texte, uri := texteSource(f, docs), uriDeChemin(f)
+		for _, g := range motRe.FindAllStringIndex(texte, -1) {
+			l, c := ligneCol(texte, g[0])
+			r = append(r, lieu{uri, l, c, len(mot)})
+		}
+	}
+	return r
+}
+
+func (s *serveurLangage) instantDocs() map[string]string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	m := make(map[string]string, len(s.docs))
+	for k, v := range s.docs {
+		m[k] = v
+	}
+	return m
+}
+
+// motDemande rend l'identifiant sous le curseur et le projet, ou l'échec.
+func (s *serveurLangage) motDemande(params json.RawMessage) (d, mot string, docs map[string]string, ok bool) {
+	var p paramsPosition
+	if json.Unmarshal(params, &p) != nil {
+		return "", "", nil, false
+	}
+	docs = s.instantDocs()
+	mot = motAuPoint(docs[p.TextDocument.URI], p.Position.Line, p.Position.Character)
+	d, _, trouve := projetDeChemin(cheminDeURI(p.TextDocument.URI))
+	if !trouve || !reIdentSeul.MatchString(mot) {
+		return "", "", nil, false
+	}
+	return d, mot, docs, true
+}
+
+func (s *serveurLangage) allerDefinition(id, params json.RawMessage) {
+	d, mot, docs, ok := s.motDemande(params)
+	if !ok {
+		s.repond(id, nil)
+		return
+	}
+	lx := definitions(d, docs, mot)
+	if len(lx) == 0 {
+		s.repond(id, nil)
+		return
+	}
+	out := []any{}
+	for _, l := range lx {
+		out = append(out, lieuLSP(l))
+	}
+	s.repond(id, out)
+}
+
+func (s *serveurLangage) listerUsages(id, params json.RawMessage) {
+	d, mot, docs, ok := s.motDemande(params)
+	if !ok {
+		s.repond(id, nil)
+		return
+	}
+	out := []any{}
+	for _, l := range usages(d, docs, mot) {
+		out = append(out, lieuLSP(l))
+	}
+	s.repond(id, out)
 }

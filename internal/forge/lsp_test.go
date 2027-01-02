@@ -173,6 +173,67 @@ func TestServeurLangage(t *testing.T) {
 	}
 }
 
+func lspLigneCol(texte string, off int) (int, int) {
+	l, d := 0, 0
+	for i := 0; i < off && i < len(texte); i++ {
+		if texte[i] == '\n' {
+			l++
+			d = i + 1
+		}
+	}
+	return l, off - d
+}
+
+func TestServeurLangageNavigation(t *testing.T) {
+	main, err := os.ReadFile("../../exemples/mine/src/main.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	texte := string(main)
+	defOff := strings.Index(texte, "libre")
+	if defOff < 0 {
+		t.Fatal("« libre » absent de l'exemple")
+	}
+	defLigne, _ := lspLigneCol(texte, defOff)
+	rel := strings.Index(texte[defOff+5:], "libre")
+	if rel < 0 {
+		t.Fatal("aucun appel à « libre »")
+	}
+	callOff := defOff + 5 + rel
+	cl, cc := lspLigneCol(texte, callOff)
+
+	uri := lspURI(t, "../../exemples/mine/src/main.c")
+	p := lspDemarre(t)
+	lspCadreEnvoie(t, p.entree, lspReq(1, "initialize", map[string]any{}))
+	p.attends(t, lspParId(1))
+	lspCadreEnvoie(t, p.entree, lspNotif("textDocument/didOpen", lspDoc(uri, texte)))
+
+	// Aller à la définition depuis un appel : on tombe sur la ligne de définition.
+	lspCadreEnvoie(t, p.entree, lspReq(2, "textDocument/definition", lspPos(uri, cl, cc)))
+	rep := p.attends(t, lspParId(2))
+	locs, _ := rep["result"].([]any)
+	if len(locs) != 1 {
+		t.Fatalf("une définition attendue, %d reçues : %v", len(locs), rep["result"])
+	}
+	loc0, _ := locs[0].(map[string]any)
+	if u, _ := loc0["uri"].(string); !strings.HasSuffix(u, "main.c") {
+		t.Errorf("définition hors de main.c : %s", u)
+	}
+	rng, _ := loc0["range"].(map[string]any)
+	start, _ := rng["start"].(map[string]any)
+	if l, _ := start["line"].(float64); int(l) != defLigne {
+		t.Errorf("définition à la ligne %v, attendu %d", l, defLigne)
+	}
+
+	// Lister les usages : définition plus appels.
+	lspCadreEnvoie(t, p.entree, lspReq(3, "textDocument/references", lspPos(uri, cl, cc)))
+	r3 := p.attends(t, lspParId(3))
+	us, _ := r3["result"].([]any)
+	if len(us) < 2 {
+		t.Errorf("au moins deux usages attendus (définition + appel), %d reçus", len(us))
+	}
+}
+
 func TestServeurLangageFautes(t *testing.T) {
 	d, err := filepath.Abs("../../exemples/casse")
 	if err != nil {

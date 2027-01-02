@@ -121,6 +121,12 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 
 Première étape de l'épopée « Éditeur ouvert » (`docs/adr/0006-editeur-ouvert.md`).
 
+## Itération 18, version 0.19.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 4.2 J'atteins la définition d'un symbole et je liste ses usages à travers les fichiers et les bibliothèques (`textDocument/definition`, `references`) | `lsp_test.go` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -131,7 +137,6 @@ But : remplacer l'outillage à base d'expressions régulières par du sémantiqu
 
 | Histoire | Intérêt |
 |---|---|
-| 4.2 J'atteins la définition d'un symbole et je liste ses usages à travers les fichiers et les bibliothèques | navigation de code réelle |
 | 4.3 Je renomme un symbole (routine, constante, étiquette) dans tout le projet d'un coup | refactorisation sûre |
 | 4.4 J'édite mon projet sqforge dans VS Code via une extension minimale qui branche le serveur | édition agnostique, hors atelier |
 | 4.5 L'atelier consomme le même serveur que VS Code, sans double implémentation | une seule source de vérité pour l'outillage |
