@@ -212,7 +212,9 @@ Le circuit de son a trois voies. Une **musique** (`.mus`) les occupe toutes ; un
 | Assembleur (`musique.inc`) | Entrée | Effet |
 |---|---|---|
 | `son_lance` | `X` = `.son`, `B` = voie (0 = A, 1 = B, 2 = C), `A` = priorité (0 = la plus basse) | lance un bruitage sur la voie ; remplace celui en cours si la priorité est **supérieure ou égale** (à égalité, le nouveau l'emporte) ; un bruitage plus prioritaire n'est pas coupé. La musique reprend la voie à la fin |
-| `son_stop` | `B` = voie | arrête le bruitage de la voie ; la musique la reprend |
+| `son_stop` | `B` = voie | arrête le bruitage et le fond de la voie ; la musique la reprend |
+| `son_fond` | `X` = `.son`, `B` = voie, `A` = volume (0 = muet, 15 = plein) | installe un **bruitage de fond en boucle** sur la voie, à la priorité la plus basse (souffle, moteur…) ; un bruitage lancé par-dessus le couvre, puis le fond **reprend tout seul** à la fin |
+| `son_fond_v` | `B` = voie, `A` = volume | change le volume du fond en marche |
 
 Le bruit (un seul générateur) et le mélangeur vont à la voie active la plus prioritaire qui en demande ; chaque voie active son propre bruit dans le mélangeur. `bruitage X` équivaut à `son_lance` sur la voie C à la priorité 0.
 

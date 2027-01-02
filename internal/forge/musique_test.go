@@ -274,6 +274,48 @@ func TestSonPriorite(t *testing.T) {
 	vrai(t, fmt.Sprint("un bruitage de priorité égale remplace ", repl), vu)
 }
 
+// son_fond : un bruitage de fond en boucle, au volume réglable, qui reprend à la fin d'un bruitage lancé par-dessus.
+func TestSonFond(t *testing.T) {
+	t.Parallel()
+	t.Run("boucle", func(t *testing.T) {
+		t.Parallel()
+		p := avecSource(t, "asm", "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n"+
+			"        LDX #souf\n        LDA #8\n        LDB #0\n        JSR son_fond\n"+ // fond voie A, volume 8
+			"boucle  JSR trame\n        JSR joue\n        BRA boucle\n"+inclus("dessins", "sprites", "musique", "outils"), "x.son", "effet souf\n50 15 0\n80 15 0\n")
+		r := parOnze(cartoucheT(t, p, "1", "a:40"))
+		i := -1
+		for k := 0; k+2 < len(r); k++ { // volume mis à l'échelle 15*(8+1)/16 = 8 ; périodes 50 puis 80, en boucle
+			if r[k][8] == 8 && r[k][0] == 50 && r[k+1][8] == 8 && r[k+1][0] == 80 && r[k+2][0] == 50 {
+				i = k
+				break
+			}
+		}
+		if i < 0 {
+			t.Fatalf("fond en boucle absent : %v", r)
+		}
+	})
+	t.Run("reprise", func(t *testing.T) {
+		t.Parallel()
+		son := "effet souc\n60 15 0\n60 15 0\n60 15 0\neffet boum\n0 2 9\n0 2 9\n"
+		p := avecSource(t, "asm", "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n"+
+			"        LDX #souc\n        LDA #15\n        LDB #2\n        JSR son_fond\n"+ // fond voie C, plein volume
+			"        LDX #boum\n        LDA #5\n        LDB #2\n        JSR son_lance\n"+ // bruitage par-dessus
+			"boucle  JSR trame\n        JSR joue\n        BRA boucle\n"+inclus("dessins", "sprites", "musique", "outils"), "x.son", son)
+		r := parOnze(cartoucheT(t, p, "1", "a:40"))
+		boum, fond := -1, -1
+		for k, b := range r { // d'abord le bruitage (volume 2), puis le fond reprend (volume 15, période 60)
+			if b[10] == 2 {
+				boum = k
+			}
+			if boum >= 0 && b[10] == 15 && b[4] == 60 && b[5] == 0 {
+				fond = k
+				break
+			}
+		}
+		vrai(t, fmt.Sprint("le bruitage joue puis le fond reprend ", r), boum >= 0 && fond > boum)
+	})
+}
+
 // Le joueur laisse l'essentiel de l'image au jeu : trois voies, arpège et bruit.
 func TestCoutDuJoueur(t *testing.T) {
 	t.Parallel()

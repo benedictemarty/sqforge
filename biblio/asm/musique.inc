@@ -66,14 +66,40 @@ sl_ok   LDU #ov_reste
         STA B,U                 ; compteur en dernier : le bruitage devient actif
 sl_fin  PULS D,X,U,PC
 
-; arrête le bruitage d'une voie : B = voie ; la musique la reprend (ou la voie se tait)
+; arrête le bruitage et le fond d'une voie : B = voie ; la musique la reprend (ou la voie se tait)
 son_stop PSHS D,X
         LDX #ov_reste
+        CLR B,X
+        LDX #fo_on
         CLR B,X
         LDX #br_ferme
         LDA #1
         STA B,X
         PULS D,X,PC
+
+; installe un bruitage de fond en boucle sur une voie (priorité la plus basse) : X = .son, B = voie, A = volume (0 = muet, 15 = plein)
+; un bruitage lancé par-dessus (son_lance) le couvre ; le fond reprend tout seul à la fin de ce bruitage
+son_fond PSHS D,X,U
+        LDU #fo_base
+        PSHS B
+        ASLB
+        LEAU B,U
+        PULS B
+        STX ,U                  ; début du .son (pour reboucler)
+        LDU #fo_vol
+        STA B,U                 ; volume
+        LDU #fo_reste
+        CLR B,U                 ; force le rechargement au premier battement
+        LDU #fo_on
+        LDA #1
+        STA B,U                 ; actif en dernier
+        PULS D,X,U,PC
+
+; change le volume du fond d'une voie en marche : B = voie, A = volume
+son_fond_v PSHS X
+        LDX #fo_vol
+        STA B,X
+        PULS X,PC
 
 ; compat : un bruitage sur la voie C (2), priorité 0 ; X = .son
 bruitage PSHS D
@@ -99,6 +125,9 @@ jou_t   LDA mus_a
         ORA br_ferme
         ORA br_ferme+1
         ORA br_ferme+2
+        ORA fo_on
+        ORA fo_on+1
+        ORA fo_on+2
         LBEQ jou_r
         LDA #$38                ; trois voies, sans bruit
         STA mus_m
@@ -125,7 +154,7 @@ jou_b   CLR mus_n
 sb_l    LDX #ov_reste
         LDA mus_n
         LDA A,X
-        LBEQ sb_ferme           ; pas de bruitage en cours sur cette voie
+        LBEQ sb_fond            ; pas de bruitage ponctuel : essayer le fond
         LDU #ov_ptr             ; U -> pointeur courant de la voie (un mot par voie)
         LDB mus_n
         ASLB
@@ -143,11 +172,76 @@ sb_l    LDX #ov_reste
         LDX #ov_reste
         LDB mus_n
         DEC B,X                 ; un battement de moins
-        BNE sb_next
-        LDX #br_ferme           ; bruitage fini : à refermer au battement suivant
+        LBNE sb_next
+        LDX #fo_on              ; bruitage fini : si un fond est installé, il reprend tout seul
+        LDB mus_n
+        LDA B,X
+        LBNE sb_next
+        LDX #br_ferme           ; sinon, à refermer au battement suivant
         LDB mus_n
         LDA #1
         STA B,X
+        LBRA sb_next
+sb_fond LDX #fo_on              ; un fond en boucle sur la voie ?
+        LDA mus_n
+        LDA A,X
+        LBEQ sb_ferme
+        LDU #fo_ptr
+        LDB mus_n
+        ASLB
+        LEAU B,U                ; U -> pointeur courant du fond
+        LDX #fo_reste
+        LDB mus_n
+        LDA B,X
+        BNE sb_f2               ; battements restants dans le cycle
+        LDX #fo_base            ; cycle fini : reboucler depuis le début
+        LDB mus_n
+        ASLB
+        LDX B,X
+        LDA ,X+                 ; longueur
+        STX ,U                  ; pointeur = base + 1
+        LDX #fo_reste
+        LDB mus_n
+        STA B,X                 ; battements = longueur
+sb_f2   LDX ,U
+        LDD ,X++
+        STD mus_q
+        LDB ,X+                 ; B = période du bruit
+        STX ,U                  ; avance le pointeur du fond
+        PSHS B                  ; garde le bruit
+        LDX #fo_vol             ; volume à l'échelle : vol * (fo_vol+1) / 16, per_hi gardé
+        LDB mus_n
+        LDB B,X
+        INCB
+        LDA mus_q
+        LSRA
+        LSRA
+        LSRA
+        LSRA                    ; A = volume du battement (0..15)
+        MUL
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB
+        LSRA
+        RORB                    ; B = volume mis à l'échelle
+        ASLB
+        ASLB
+        ASLB
+        ASLB                    ; B = volume dans les 4 bits hauts
+        LDA mus_q
+        ANDA #15                ; per_hi (bits bas de l'octet 0)
+        PSHS A
+        ORB ,S+
+        STB mus_q               ; octet 0 = volume à l'échelle | per_hi
+        PULS B                  ; récupère le bruit
+        CLR sb_prio             ; le fond a la priorité la plus basse
+        JSR voie_son
+        LDX #fo_reste
+        LDB mus_n
+        DEC B,X                 ; un battement de fond de moins
         BRA sb_next
 sb_ferme LDX #br_ferme
         LDB mus_n
@@ -296,7 +390,11 @@ voi_1   STB 4,Y
 voi_2   INC 3,Y
 voi_4   ABX
         LDB 1,X
-voi_3   LDX #ov_reste           ; une voie prise par un bruitage n'est pas écrite par la musique
+voi_3   LDX #ov_reste           ; une voie prise par un bruitage (ponctuel ou fond) n'est pas écrite par la musique
+        LDA mus_n
+        LDA A,X
+        LBNE voi_r
+        LDX #fo_on
         LDA mus_n
         LDA A,X
         LBNE voi_r
@@ -361,7 +459,12 @@ mus_a   FCB 0                   ; musique en cours
 ov_reste FCB 0,0,0              ; bruitage ponctuel par voie : battements restants (0 = aucun)
 ov_prio FCB 0,0,0              ; priorité du bruitage de la voie
 br_ferme FCB 0,0,0             ; voie dont le bruitage vient de finir (à couper une fois)
+fo_on   FCB 0,0,0              ; fond en boucle installé sur la voie (0 = aucun)
 ov_ptr  RMB 6                   ; pointeur courant dans le .son, un mot par voie
+fo_base RMB 6                   ; début du .son du fond, un mot par voie (pour reboucler)
+fo_ptr  RMB 6                   ; pointeur courant du fond, un mot par voie
+fo_reste RMB 3                  ; battements restants dans le cycle du fond
+fo_vol  RMB 3                   ; volume du fond, par voie
 sb_bruit RMB 1                  ; période du bruit du battement en cours
 sb_prio RMB 1                   ; priorité de la voie en cours de traitement
 sb_bprio RMB 1                  ; priorité de la voie qui a posé le bruit ce battement
