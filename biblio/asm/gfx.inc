@@ -131,6 +131,7 @@ gfl_z   CLR ,X+
         DECB
         BNE gfl_z
         CLR gf_open
+        CLR gf_ons
         PULS A,B,X,PC
 
 ; dl_begin : début de trame.
@@ -189,7 +190,10 @@ dlr_l   CMPY gf_off
 dlr_e   STU gf_new
         PULS A,B,X,Y,U,PC
 
-; dl_flush : ferme la trame, efface les slots modifiés, re-trace tout, échange les listes.
+; dl_flush : ferme la trame, puis en trois temps — marquer les slots modifiés, effacer, re-tracer —
+; pour que l'effacement et le re-tracé s'enchaînent sans longue comparaison au milieu (sinon un mobile
+; reste éteint pendant que le faisceau passe, et scintille une image sur deux). Enfin, échange les listes.
+; Appeler « trame » juste AVANT dl_flush, et donner les premiers slots aux objets mobiles.
 dl_flush PSHS A,B,X,Y,U
         LDD gf_new              ; offset de fin
         SUBD gf_nseg
@@ -197,7 +201,7 @@ dl_flush PSHS A,B,X,Y,U
         LDA gf_ns               ; noff[gf_ns+1 .. GFX_SLOTS] = fin
 dlf_f   INCA
         CMPA #GFX_SLOTS
-        BHI dlf_c
+        BHI dlf_mx
         PSHS A
         TFR A,B
         ASLB
@@ -207,19 +211,36 @@ dlf_f   INCA
         STD ,X
         PULS A
         BRA dlf_f
-dlf_c   CLRA                    ; comparer chaque slot
-dlf_cl  CMPA #GFX_SLOTS
-        BHS dlf_d
+dlf_mx  LDA gf_ns               ; gf_max = max(gf_ns, gf_ons) + 1 : on ne parcourt que les slots employés
+        CMPA gf_ons
+        BHS dlf_mx1
+        LDA gf_ons
+dlf_mx1 INCA
+        STA gf_max
+        CLRA                    ; phase 1 : marquer les slots modifiés (AVANT tout effacement)
+dlf_p1  CMPA gf_max
+        BHS dlf_p2
         PSHS A
         JSR gf_diff             ; A = slot -> A = 0 identique / 1 modifié
-        TSTA
-        BEQ dlf_cn
-        LDA ,S                  ; modifié : effacer l'ancien slot en noir
-        JSR gf_erase
-dlf_cn  PULS A
+        LDX #gf_chg
+        LDB ,S
+        ABX
+        STA ,X                  ; gf_chg[slot]
+        PULS A
         INCA
-        BRA dlf_cl
-dlf_d   LDY gf_nseg             ; re-tracer toute la nouvelle liste (gf_new marque la fin)
+        BRA dlf_p1
+dlf_p2  CLRA                    ; phase 2 : effacer en noir les slots modifiés
+dlf_e   CMPA gf_max
+        BHS dlf_d
+        LDX #gf_chg
+        TFR A,B
+        ABX
+        TST ,X
+        BEQ dlf_en
+        JSR gf_erase            ; A = slot
+dlf_en  INCA
+        BRA dlf_e
+dlf_d   LDY gf_nseg             ; phase 3 : re-tracer toute la nouvelle liste, juste après les effacements
 dlf_dl  CMPY gf_new
         BHS dlf_sw
         LDA ,Y                  ; couleur
@@ -237,6 +258,8 @@ dlf_sw  LDX gf_nseg             ; échanger neuf <-> ancien
         LDU gf_ooff
         STU gf_noff
         STX gf_ooff
+        LDA gf_ns               ; l'ancienne liste a gf_ns slots employés
+        STA gf_ons
         CLR gf_open
         PULS A,B,X,Y,U,PC
 
@@ -318,8 +341,11 @@ dl_cmd  RMB 1
 gf_open RMB 1
 gf_col2 RMB 1
 gf_ns   RMB 1
+gf_ons  RMB 1
+gf_max  RMB 1
 gf_tgt  RMB 1
 gf_s    RMB 1
+gf_chg  RMB GFX_SLOTS
 gf_new  RMB 2
 gf_nseg RMB 2
 gf_noff RMB 2

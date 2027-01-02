@@ -3,8 +3,9 @@
 ; mul16s, sin8 et cos8 ; vp_k/persp1 n'ont besoin que de math.inc). INCLUDE "view.inc".
 ; vp_k  : D = profondeur (>= 256) -> prépare le facteur de perspective (1/profondeur en 8 bits + décalage).
 ; persp1: D = coordonnée vue signée -> D = OFFSET écran signé = (256 * v) / profondeur.
-;         L'appelant centre ensuite (x = 128 + offset, y = horizon - offset) : la vue 3D et le HUD
-;         n'ont pas le même centre, un offset composable sert les deux. Focale 256, repère écran 256.
+;         L'appelant centre ensuite (x = 128 + offset_x ; y = horizon ± offset_y, le signe selon son axe —
+;         y va de bas en haut à l'écran) : la vue 3D et le HUD n'ont pas le même centre, un offset
+;         composable sert les deux. Focale 256, repère écran 256.
 ; Appeler vp_k une fois par profondeur, puis persp1 pour chaque coordonnée à cette profondeur.
 ; Variables de travail : kk et ps en $C210-$C211, juste après le bloc de math.inc.
 

@@ -60,13 +60,14 @@ segs    FCB 128,128,148,128
 	}
 }
 
-// TestGfxListe vérifie la liste d'affichage à slots : le décor recopié survit, un objet qui bouge
-// voit son ancienne position effacée (re-tracée en noir) et sa nouvelle position tracée.
+// TestGfxListe vérifie la liste d'affichage à slots : le décor recopié survit (slot inchangé, pas
+// effacé), et deux objets qui bougent (slots modifiés, effacés puis re-tracés d'affilée) voient
+// leur ancienne position effacée et la neuve tracée.
 func TestGfxListe(t *testing.T) {
 	const src = `        INCLUDE "depart.inc"
 debut   JSR gfx_lists
         JSR prepare
-        ; --- trame 1 : décor (slot 0) + mobile en bas (slot 1) ---
+        ; --- trame 1 : décor (slot 0) + deux mobiles (slots 1 et 2) ---
         JSR dl_begin
         CLRA
         JSR dl_slot
@@ -76,10 +77,15 @@ debut   JSR gfx_lists
         LDA #1
         JSR dl_slot
         LDA #BLANC
-        LDX #pos1
+        LDX #a1
+        JSR dl_line
+        LDA #2
+        JSR dl_slot
+        LDA #BLANC
+        LDX #b1
         JSR dl_line
         JSR dl_flush
-        ; --- trame 2 : décor recopié + mobile déplacé plus haut ---
+        ; --- trame 2 : décor recopié + les deux mobiles déplacés ---
         JSR dl_begin
         CLRA
         JSR dl_slot
@@ -87,13 +93,20 @@ debut   JSR gfx_lists
         LDA #1
         JSR dl_slot
         LDA #BLANC
-        LDX #pos2
+        LDX #a2
+        JSR dl_line
+        LDA #2
+        JSR dl_slot
+        LDA #BLANC
+        LDX #b2
         JSR dl_line
         JSR dl_flush
 spin    BRA spin
 decor   FCB 60,60,100,60
-pos1    FCB 60,150,100,150
-pos2    FCB 60,190,100,190
+a1      FCB 60,150,100,150
+a2      FCB 60,190,100,190
+b1      FCB 150,150,190,150
+b2      FCB 150,110,190,110
         INCLUDE "gfx.inc"
         INCLUDE "outils.inc"
 `
@@ -103,13 +116,14 @@ pos2    FCB 60,190,100,190
 		t.Fatalf("écran de %d lignes", len(e))
 	}
 	pix := func(x, y int) byte { return e[255-y][x] }
-	if c := pix(80, 60); c != '0' {
-		t.Errorf("décor recopié (80,60) : signe %q, blanc '0' attendu (il doit survivre)", c)
+	att := func(nom string, x, y int, c byte) {
+		if g := pix(x, y); g != c {
+			t.Errorf("%s (%d,%d) : signe %q, %q attendu", nom, x, y, g, c)
+		}
 	}
-	if c := pix(80, 190); c != '0' {
-		t.Errorf("mobile nouvelle position (80,190) : signe %q, blanc '0' attendu", c)
-	}
-	if c := pix(80, 150); c != '7' {
-		t.Errorf("mobile ancienne position (80,150) : signe %q, noir '7' attendu (doit être effacé)", c)
-	}
+	att("décor recopié", 80, 60, '0')      // slot 0 inchangé : survit
+	att("mobile A neuf", 80, 190, '0')     // slot 1 déplacé : tracé
+	att("mobile A ancien", 80, 150, '7')   // ... ancienne position effacée
+	att("mobile B neuf", 170, 110, '0')    // slot 2 déplacé : tracé
+	att("mobile B ancien", 170, 150, '7')  // ... ancienne position effacée
 }

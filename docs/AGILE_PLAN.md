@@ -171,6 +171,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.7 `biblio/asm/view.inc` : `rotation` — tourne un point (x,y) de l'angle A (Q15, arrondi au plus proche) | `calcul_test.go` (exécution émulée, tous quadrants) |
 
+## Itération 26, version 0.27.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.6c `gfx.inc` : correctif scintillement de `dl_flush` — marquer/effacer/re-tracer en trois temps, slots employés seulement (défaut mesuré par REBELWING) | `gfx_test.go` (décor + deux mobiles) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
