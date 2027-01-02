@@ -1,6 +1,6 @@
 # 0007 : bibliothèques de jeu (calcul, vecteurs)
 
-Date : 2027-01-02. État : accepté. En cours : 8.1 multiplication livrée (0.20.0).
+Date : 2027-01-02. État : accepté. Livré : 8.1 multiplication (0.20.0) ; 8.3 sinus/cosinus `sin8`/`cos8` (0.21.0). En cours : division `div32s` (source éprouvée reçue de REBELWING), puis `sinx`/`cosx`, `view.inc`.
 
 Besoin : un vrai jeu 3D vectoriel (portage REBELWING, Star Wars arcade → Squale, mené dans une session voisine) a besoin d'une « math box logicielle » (multiplication et division 16 bits signées, sinus/cosinus, réciproque pour la perspective) et d'un affichage vectoriel anti-scintillement (liste d'affichage à slots, découpage Cohen-Sutherland). Le partage de bibliothèques existe depuis l'épopée 3 (ADR 0005) : le mécanisme est là, le **contenu** manque. Ces briques, éprouvées dans le portage, remontent en bibliothèque SqForge.
 

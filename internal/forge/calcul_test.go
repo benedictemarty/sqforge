@@ -4,9 +4,61 @@ package forge
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"testing"
 )
+
+// q15 rend sin(2π·i/256) en Q15, arrondi au plus proche (demi s'éloignant de zéro, comme la table de trig.inc).
+func q15(i int) uint16 {
+	v := int(math.Round(32767 * math.Sin(2*math.Pi*float64(i)/256)))
+	if v > 32767 {
+		v = 32767
+	}
+	if v < -32768 {
+		v = -32768
+	}
+	return uint16(int16(v))
+}
+
+func TestTrig(t *testing.T) {
+	angles := []int{0, 16, 32, 48, 64, 90, 128, 160, 192, 200, 255}
+	var prog strings.Builder
+	prog.WriteString("        INCLUDE \"depart.inc\"\ndebut\n")
+	var voulus []int
+	ordres := []string{"300"}
+	k := 0
+	ajoute := func(fn string, angle int, attendu uint16) {
+		buf := 0xC300 + 2*k
+		k++
+		fmt.Fprintf(&prog, "        LDA #%d\n        JSR %s\n        STD $%04X\n", angle, fn, buf)
+		voulus = append(voulus, int(byte(attendu>>8)), int(byte(attendu)))
+		ordres = append(ordres, fmt.Sprintf("m:%X", buf), fmt.Sprintf("m:%X", buf+1))
+	}
+	for _, a := range angles {
+		ajoute("sin8", a, q15(a))
+		ajoute("cos8", a, q15((a+64)&255))
+	}
+	prog.WriteString("spin    BRA spin\n        INCLUDE \"trig.inc\"\n")
+
+	p := avecSource(t, "asm", prog.String())
+	lus := cartoucheT(t, p, ordres...)
+	if len(lus) != len(voulus) {
+		t.Fatalf("lu %d octets, voulu %d", len(lus), len(voulus))
+	}
+	j := 0
+	for _, a := range angles {
+		for _, c := range []struct {
+			fn string
+			at uint16
+		}{{"sin8", q15(a)}, {"cos8", q15((a + 64) & 255)}} {
+			if lus[2*j] != voulus[2*j] || lus[2*j+1] != voulus[2*j+1] {
+				t.Errorf("%s(%d) : lu %02X%02X, voulu %04X", c.fn, a, lus[2*j], lus[2*j+1], c.at)
+			}
+			j++
+		}
+	}
+}
 
 // Vérifie les routines de biblio/asm/math.inc en les exécutant sur l'émulateur :
 // un petit programme assemble math.inc, calcule chaque cas, range le résultat 32 bits
