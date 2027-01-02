@@ -59,3 +59,57 @@ segs    FCB 128,128,148,128
 		t.Errorf("fond (128,200) : signe %q, noir '7' attendu", c)
 	}
 }
+
+// TestGfxListe vérifie la liste d'affichage à slots : le décor recopié survit, un objet qui bouge
+// voit son ancienne position effacée (re-tracée en noir) et sa nouvelle position tracée.
+func TestGfxListe(t *testing.T) {
+	const src = `        INCLUDE "depart.inc"
+debut   JSR gfx_lists
+        JSR prepare
+        ; --- trame 1 : décor (slot 0) + mobile en bas (slot 1) ---
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        LDA #BLANC
+        LDX #decor
+        JSR dl_line
+        LDA #1
+        JSR dl_slot
+        LDA #BLANC
+        LDX #pos1
+        JSR dl_line
+        JSR dl_flush
+        ; --- trame 2 : décor recopié + mobile déplacé plus haut ---
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        JSR dl_recopie
+        LDA #1
+        JSR dl_slot
+        LDA #BLANC
+        LDX #pos2
+        JSR dl_line
+        JSR dl_flush
+spin    BRA spin
+decor   FCB 60,60,100,60
+pos1    FCB 60,150,100,150
+pos2    FCB 60,190,100,190
+        INCLUDE "gfx.inc"
+        INCLUDE "outils.inc"
+`
+	p := avecSource(t, "asm", src)
+	e := ecranT(t, p, "400")
+	if len(e) != 256 {
+		t.Fatalf("écran de %d lignes", len(e))
+	}
+	pix := func(x, y int) byte { return e[255-y][x] }
+	if c := pix(80, 60); c != '0' {
+		t.Errorf("décor recopié (80,60) : signe %q, blanc '0' attendu (il doit survivre)", c)
+	}
+	if c := pix(80, 190); c != '0' {
+		t.Errorf("mobile nouvelle position (80,190) : signe %q, blanc '0' attendu", c)
+	}
+	if c := pix(80, 150); c != '7' {
+		t.Errorf("mobile ancienne position (80,150) : signe %q, noir '7' attendu (doit être effacé)", c)
+	}
+}

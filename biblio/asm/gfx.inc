@@ -1,47 +1,87 @@
 ; SPDX-License-Identifier: EUPL-1.2
-; Tracé de segments de pente quelconque, pour les jeux vectoriels (fil de fer). INCLUDE "gfx.inc".
-; Le circuit EF9365 trace un vecteur de Bresenham : on lui donne |Δx| (DELTAX), |Δy| (DELTAY) et,
-; par la commande, l'octant (signes de Δx et Δy, axe majeur). dl_line calcule tout cela.
-; À appeler après « prepare » (plume baissée, tracé en couleur), comme les autres tracés.
+; Tracé de segments et liste d'affichage anti-scintillement, pour les jeux vectoriels (fil de fer). INCLUDE "gfx.inc".
+; À appeler après « prepare » (plume baissée, tracé en couleur). Le fond est supposé NOIR (l'effacement trace en noir).
 ;
-; dl_line : trace le segment (x0,y0)-(x1,y1), couleur dans A. X pointe 4 octets : x0, y0, x1, y1
-;   (x de 0 à 255 ; y de 0 en bas à 255 en haut). A, B, X et U sont gardés ; modifie CC.
-;   Les écarts sont calculés en non signé : un segment peut traverser tout l'écran.
-dl_line PSHS A,B,X,U
+; Deux usages de dl_line :
+;  - hors liste (aucun dl_begin en cours) : trace le segment tout de suite.
+;  - entre dl_begin et dl_flush : ajoute le segment au slot courant ; dl_flush trace.
+;
+; dl_line : couleur dans A, X -> 4 octets x0, y0, x1, y1 (x 0..255 ; y 0 en bas, 255 en haut). A, B, X, U gardés.
+;
+; Liste d'affichage (anti-scintillement par slots) :
+;  gfx_lists  : à l'initialisation, une fois. Remet les deux listes à vide.
+;  dl_begin   : début d'une trame ; slot courant = 0.
+;  dl_slot    : A = numéro de slot (croissant). Un slot = un objet fixe d'une trame à l'autre.
+;  dl_line    : ajoute le segment courant au slot (voir ci-dessus).
+;  dl_recopie : reprend tel quel le slot de la trame précédente (décor immobile, pas de scintillement).
+;  dl_flush   : efface (re-trace en noir) les seuls slots modifiés, re-trace toute la liste, échange les deux listes.
+; Boucle par trame : dl_begin ; pour chaque objet : dl_slot n ; (dl_line... ou dl_recopie) ; puis dl_flush.
+
+GFX_SLOTS EQU 16                ; slots au plus
+GFX_BUF EQU 600                 ; octets de segments par liste (5 par segment : couleur, x0, y0, x1, y1)
+
+; ---------- aiguillage dl_line ----------
+dl_line TST gf_open
+        BNE dll_b
+        JMP gfx_seg             ; aucune liste ouverte : tracé immédiat
+dll_b   STA gf_col2
+        PSHS A,B,X,U
+        LDD gf_new              ; tampon plein ? (garde)
+        SUBD gf_nseg
+        CMPD #GFX_BUF-5
+        BHS dll_e
+        LDU gf_new
+        LDA gf_col2
+        STA ,U+                 ; couleur, x0, y0, x1, y1
+        LDA ,X+
+        STA ,U+
+        LDA ,X+
+        STA ,U+
+        LDA ,X+
+        STA ,U+
+        LDA ,X+
+        STA ,U+
+        STU gf_new
+dll_e   PULS A,B,X,U,PC
+
+; ---------- tracé immédiat d'un segment (EF9365) ----------
+; gfx_seg : couleur dans A, X -> x0, y0, x1, y1. Commande « vecteur » de l'EF9365 (Bresenham du circuit) :
+; |Δx| -> DELTAX, |Δy| -> DELTAY, octant déduit des signes de Δx et Δy. Écarts en NON signé (segment plein écran).
+gfx_seg PSHS A,B,X,U
         STA dl_col
         TFR X,U                 ; U -> x0, y0, x1, y1
         LDB 2,U                 ; axe x : comparer x1 à x0 (non signé)
         CMPB ,U
         BHI dlx_p
         BEQ dlx_z
-        LDA ,U                  ; x1 < x0 : négatif, |Δx| = x0 - x1
+        LDA ,U                  ; x1 < x0 : |Δx| = x0 - x1
         SUBA 2,U
         STA dl_dx
-        CLRB                    ; signe x -> indice 0
+        CLRB                    ; indice 0
         BRA dlx_d
-dlx_z   CLR dl_dx               ; x1 = x0
+dlx_z   CLR dl_dx
         LDB #1                  ; indice 1
         BRA dlx_d
-dlx_p   LDA 2,U                 ; x1 > x0 : positif, |Δx| = x1 - x0
+dlx_p   LDA 2,U                 ; x1 > x0
         SUBA ,U
         STA dl_dx
         LDB #2                  ; indice 2
 dlx_d   LDA #3
         MUL                     ; B = 3 * indice(x)
         STB dl_idx
-        LDB 3,U                 ; axe y : comparer y1 à y0 (non signé)
+        LDB 3,U                 ; axe y
         CMPB 1,U
         BHI dly_p
         BEQ dly_z
-        LDA 1,U                 ; y1 < y0 : négatif, |Δy| = y0 - y1
+        LDA 1,U                 ; y1 < y0
         SUBA 3,U
         STA dl_dy
         CLRB
         BRA dly_d
-dly_z   CLR dl_dy               ; y1 = y0
+dly_z   CLR dl_dy
         LDB #1
         BRA dly_d
-dly_p   LDA 3,U                 ; y1 > y0 : positif
+dly_p   LDA 3,U
         SUBA 1,U
         STA dl_dy
         LDB #2
@@ -49,16 +89,16 @@ dly_d   ADDB dl_idx             ; indice = 3*indice(x) + indice(y)
         LDX #dl_codes
         ABX
         LDB ,X                  ; octant 0..7
-        ORB #$10                ; commande « vecteur » de l'EF9365
+        ORB #$10                ; commande « vecteur »
         STB dl_cmd
-dl_att  LDA EF                  ; attendre que le circuit soit prêt
+dl_att  LDA EF                  ; attendre le circuit
         BITA #4
         BEQ dl_att
         LDA dl_col
-        STA REG1                ; couleur
+        STA REG1
         CLR XH
         CLR YH
-        LDA ,U                  ; position de départ : x0, y0
+        LDA ,U                  ; départ x0, y0
         STA XL
         LDA 1,U
         STA YL
@@ -67,15 +107,230 @@ dl_att  LDA EF                  ; attendre que le circuit soit prêt
         LDA dl_dy
         STA DELTAY
         LDA dl_cmd
-        STA EF                  ; lance le tracé
+        STA EF
         PULS A,B,X,U,PC
 
 ; octant de l'EF9365 pour chaque (signe de Δx, signe de Δy) ; indice = 3*sx + sy, signe : 0 si <, 1 si =, 2 si >.
 ; Concorde avec les tables sx/sy du circuit : 0 +x, 1 +x+y, 2 +y, 3 -x+y, 4 -y, 5 +x-y, 6 -x, 7 -x-y.
 dl_codes FCB 7,6,3,4,0,2,5,0,1
 
+; ---------- liste d'affichage ----------
+; gfx_lists : à l'init. Range les deux tampons, vide la liste « ancienne » (aucun effacement à la première trame).
+gfx_lists PSHS A,B,X
+        LDX #gf_buf1
+        STX gf_nseg
+        LDX #gf_buf2
+        STX gf_oseg
+        LDX #gf_off1
+        STX gf_noff
+        LDX #gf_off2
+        STX gf_ooff
+        LDX gf_ooff             ; offsets anciens à zéro : ancienne liste vide
+        LDB #(GFX_SLOTS+1)*2
+gfl_z   CLR ,X+
+        DECB
+        BNE gfl_z
+        CLR gf_open
+        PULS A,B,X,PC
+
+; dl_begin : début de trame.
+dl_begin PSHS A,X
+        LDX gf_nseg
+        STX gf_new              ; écriture au début du tampon
+        CLR gf_ns               ; slot courant 0
+        LDA #1
+        STA gf_open
+        LDX gf_noff             ; noff[0] = 0
+        CLR ,X
+        CLR 1,X
+        PULS A,X,PC
+
+; dl_slot : A = numéro de slot (croissant). Marque le début du slot à la position d'écriture courante.
+dl_slot PSHS A,B,X
+        STA gf_tgt
+        LDD gf_new              ; offset courant = gf_new - gf_nseg
+        SUBD gf_nseg
+        STD gf_off
+        LDA gf_ns
+dls_l   INCA
+        CMPA gf_tgt
+        BHI dls_e
+        PSHS A
+        TFR A,B
+        ASLB
+        LDX gf_noff
+        ABX                     ; noff + 2*s
+        LDD gf_off
+        STD ,X
+        PULS A
+        BRA dls_l
+dls_e   LDA gf_tgt
+        STA gf_ns
+        PULS A,B,X,PC
+
+; dl_recopie : copie le slot courant de l'ancienne liste dans la neuve (décor immobile).
+dl_recopie PSHS A,B,X,Y,U
+        LDB gf_ns
+        ASLB
+        LDX gf_ooff
+        ABX                     ; &ooff[gf_ns]
+        LDD ,X
+        ADDD gf_oseg
+        TFR D,Y                 ; source début
+        LDD 2,X
+        ADDD gf_oseg
+        STD gf_off              ; source fin
+        LDU gf_new
+dlr_l   CMPY gf_off
+        BHS dlr_e
+        LDA ,Y+
+        STA ,U+
+        BRA dlr_l
+dlr_e   STU gf_new
+        PULS A,B,X,Y,U,PC
+
+; dl_flush : ferme la trame, efface les slots modifiés, re-trace tout, échange les listes.
+dl_flush PSHS A,B,X,Y,U
+        LDD gf_new              ; offset de fin
+        SUBD gf_nseg
+        STD gf_off
+        LDA gf_ns               ; noff[gf_ns+1 .. GFX_SLOTS] = fin
+dlf_f   INCA
+        CMPA #GFX_SLOTS
+        BHI dlf_c
+        PSHS A
+        TFR A,B
+        ASLB
+        LDX gf_noff
+        ABX
+        LDD gf_off
+        STD ,X
+        PULS A
+        BRA dlf_f
+dlf_c   CLRA                    ; comparer chaque slot
+dlf_cl  CMPA #GFX_SLOTS
+        BHS dlf_d
+        PSHS A
+        JSR gf_diff             ; A = slot -> A = 0 identique / 1 modifié
+        TSTA
+        BEQ dlf_cn
+        LDA ,S                  ; modifié : effacer l'ancien slot en noir
+        JSR gf_erase
+dlf_cn  PULS A
+        INCA
+        BRA dlf_cl
+dlf_d   LDY gf_nseg             ; re-tracer toute la nouvelle liste (gf_new marque la fin)
+dlf_dl  CMPY gf_new
+        BHS dlf_sw
+        LDA ,Y                  ; couleur
+        LEAX 1,Y                ; X -> x0, y0, x1, y1
+        PSHS Y
+        JSR gfx_seg
+        PULS Y
+        LEAY 5,Y
+        BRA dlf_dl
+dlf_sw  LDX gf_nseg             ; échanger neuf <-> ancien
+        LDU gf_oseg
+        STU gf_nseg
+        STX gf_oseg
+        LDX gf_noff
+        LDU gf_ooff
+        STU gf_noff
+        STX gf_ooff
+        CLR gf_open
+        PULS A,B,X,Y,U,PC
+
+; gf_diff : A = slot -> A = 0 si le slot est identique dans les deux listes, 1 s'il a changé.
+gf_diff STA gf_s
+        PSHS B,X,Y,U
+        LDB gf_s
+        ASLB
+        LDX gf_noff
+        ABX                     ; &noff[s]
+        LDD ,X
+        STD gf_ns0
+        LDD 2,X
+        SUBD gf_ns0             ; longueur neuve
+        STD gf_nlen
+        LDB gf_s
+        ASLB
+        LDX gf_ooff
+        ABX
+        LDD ,X
+        STD gf_os0
+        LDD 2,X
+        SUBD gf_os0             ; longueur ancienne
+        STD gf_olen
+        LDD gf_nlen
+        CMPD gf_olen
+        BNE gfd_d               ; longueurs différentes -> modifié
+        LDD gf_nseg
+        ADDD gf_ns0
+        TFR D,X                 ; X -> segments neufs
+        LDD gf_oseg
+        ADDD gf_os0
+        TFR D,Y                 ; Y -> segments anciens
+        LDU gf_nlen
+gfd_l   CMPU #0
+        BEQ gfd_same
+        LDA ,X+
+        CMPA ,Y+
+        BNE gfd_d
+        LEAU -1,U
+        BRA gfd_l
+gfd_same PULS B,X,Y,U
+        CLRA
+        RTS
+gfd_d   PULS B,X,Y,U
+        LDA #1
+        RTS
+
+; gf_erase : A = slot. Re-trace en NOIR les segments de ce slot dans l'ancienne liste (efface).
+gf_erase STA gf_s
+        PSHS A,B,X,Y,U
+        LDB gf_s
+        ASLB
+        LDX gf_ooff
+        ABX                     ; &ooff[s]
+        LDD ,X
+        ADDD gf_oseg
+        TFR D,Y                 ; début
+        LDD 2,X
+        ADDD gf_oseg
+        STD gf_off              ; fin
+gfe_l   CMPY gf_off
+        BHS gfe_e
+        LDA #NOIR
+        LEAX 1,Y                ; X -> x0, y0, x1, y1
+        PSHS Y
+        JSR gfx_seg
+        PULS Y
+        LEAY 5,Y
+        BRA gfe_l
+gfe_e   PULS A,B,X,Y,U,PC
+
+; ---------- variables et tampons ----------
 dl_col  RMB 1
 dl_dx   RMB 1
 dl_dy   RMB 1
 dl_idx  RMB 1
 dl_cmd  RMB 1
+gf_open RMB 1
+gf_col2 RMB 1
+gf_ns   RMB 1
+gf_tgt  RMB 1
+gf_s    RMB 1
+gf_new  RMB 2
+gf_nseg RMB 2
+gf_noff RMB 2
+gf_oseg RMB 2
+gf_ooff RMB 2
+gf_off  RMB 2
+gf_ns0  RMB 2
+gf_nlen RMB 2
+gf_os0  RMB 2
+gf_olen RMB 2
+gf_off1 RMB (GFX_SLOTS+1)*2
+gf_off2 RMB (GFX_SLOTS+1)*2
+gf_buf1 RMB GFX_BUF
+gf_buf2 RMB GFX_BUF

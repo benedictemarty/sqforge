@@ -294,7 +294,7 @@ Commencer par `INCLUDE "depart.inc"`, qui va à l'étiquette `debut`. Finir par 
 | `math.inc` | calculs pour les jeux : `mul16u`, `mul16s` (produit 32 bits signé dans `m_r`), `div32s` (`d_q` = `d_n` 32 bits / `d_d`, signé, saturé ±32767) ; gros-boutien, variables de travail en $C200-$C20F |
 | `trig.inc` | `sin8`, `cos8` : A = angle (256 pas par tour) → D = sinus/cosinus en Q15 |
 | `view.inc` | perspective 3D (après `math.inc`) : `vp_k` (D = profondeur ≥ 256), puis `persp1` (D = coordonnée vue → D = offset écran, à centrer) |
-| `gfx.inc` | `dl_line` : trace un segment de pente quelconque, couleur dans A, X → 4 octets x0,y0,x1,y1 (après `prepare`) |
+| `gfx.inc` | segments vectoriels (après `prepare`) : `dl_line` (trace un segment, couleur dans A, X → x0,y0,x1,y1) ; liste d'affichage anti-scintillement à slots : `gfx_lists`, `dl_begin`, `dl_slot`, `dl_recopie`, `dl_flush` |
 | `outils.inc` | `prepare`, `efface`, `attente`, `trame`, `carre`, `ecris`, `dessin`, `touches`, `note`, `silence`, `son` |
 
 L'usage de chaque routine est au-dessus d'elle, dans `biblio/asm`. Le plus souvent : A = x, B = y, X = données, et la couleur dans la variable `couleur` (constantes `BLANC` à `NOIR`).

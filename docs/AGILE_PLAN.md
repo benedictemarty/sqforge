@@ -159,6 +159,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.6a `biblio/asm/gfx.inc` : `dl_line` — trace un segment de pente quelconque (vecteur EF9365) | `gfx_test.go` (8 octants tracés et relus sur l'écran émulé) |
 
+## Itération 24, version 0.25.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.6b `biblio/asm/gfx.inc` : liste d'affichage à slots anti-scintillement (`gfx_lists`, `dl_begin`, `dl_slot`, `dl_recopie`, `dl_flush`) | `gfx_test.go` (décor recopié conservé, mobile effacé à l'ancienne position et tracé à la neuve) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -214,7 +220,6 @@ But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et
 | 8.3b `trig.inc` : `sinx`/`cosx` (interpolés, demi-pas) | orientations plus fines que 256 pas |
 | 8.7 `view.inc` : `rotation` tout-fait (sin/cos + mul16s, arrondi) | rotation caméra d'un point, sans recâbler mul16s |
 | 8.5 `clip.inc` : découpage Cohen-Sutherland à fenêtre réglable | segments hors écran |
-| 8.6b `gfx.inc` : liste d'affichage à slots anti-scintillement (EF9365), par-dessus `dl_line` | affichage vectoriel stable |
 
 ### Divers
 
