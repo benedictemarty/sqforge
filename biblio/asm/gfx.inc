@@ -63,52 +63,34 @@ dll_ok  JSR gfx_calc            ; X -> x0,y0,x1,y1 -> dl_cmd, dl_dx, dl_dy (octa
 dll_e   PULS A,B,X,U,PC
 
 ; ---------- tracé d'un segment (EF9365) ----------
-; gfx_calc : X -> x0, y0, x1, y1 -> dl_cmd (= $10|octant), dl_dx (|Δx|), dl_dy (|Δy|). Commande « vecteur »
-; de l'EF9365 (Bresenham du circuit) ; octant déduit des signes de Δx et Δy. Écarts NON signés (plein écran).
-; X et U gardés. Le calcul est séparé du tracé pour que dl_line le fasse UNE fois et range le résultat.
+; gfx_calc : X -> x0, y0, x1, y1 -> dl_cmd (commande « vecteur » de l'EF9365), dl_dx (|Δx|), dl_dy (|Δy|).
+; L'octant est déduit des seuls BITS DE SIGNE de Δx et Δy : commande de base $11 (octant impair « +x +y »),
+; +2 si x diminue (x1 < x0), +4 si y diminue (y1 < y0). Le Bresenham du circuit ordonne |Δx| et |Δy| lui-même
+; à partir des deux écarts, si bien qu'un octant diagonal couvre aussi les segments horizontaux ou verticaux
+; (écart nul). Plus de table ni de multiplication. Écarts NON signés (plein écran). X et U gardés. Le calcul
+; est séparé du tracé pour que dl_line le fasse UNE fois et range le résultat.
 gfx_calc PSHS A,B,X,U
         TFR X,U                 ; U -> x0, y0, x1, y1
-        LDB 2,U                 ; axe x : comparer x1 à x0 (non signé)
-        CMPB ,U
-        BHI dlx_p
-        BEQ dlx_z
-        LDA ,U                  ; x1 < x0 : |Δx| = x0 - x1
-        SUBA 2,U
-        STA dl_dx
-        CLRB                    ; indice 0
+        LDA #$11                ; commande « vecteur », octant « +x +y »
+        LDB ,U                  ; axe x : x0 - x1 (non signé)
+        SUBB 2,U
+        BLS dlx_c               ; x0 <= x1 : x croît (ou écart nul)
+        ADDA #2                 ; x diminue
+        STB dl_dx               ; |Δx| = x0 - x1 (déjà dans B)
         BRA dlx_d
-dlx_z   CLR dl_dx
-        LDB #1                  ; indice 1
-        BRA dlx_d
-dlx_p   LDA 2,U                 ; x1 > x0
-        SUBA ,U
-        STA dl_dx
-        LDB #2                  ; indice 2
-dlx_d   LDA #3
-        MUL                     ; B = 3 * indice(x)
-        STB dl_idx
-        LDB 3,U                 ; axe y
-        CMPB 1,U
-        BHI dly_p
-        BEQ dly_z
-        LDA 1,U                 ; y1 < y0
-        SUBA 3,U
-        STA dl_dy
-        CLRB
+dlx_c   LDB 2,U                 ; |Δx| = x1 - x0
+        SUBB ,U
+        STB dl_dx
+dlx_d   LDB 1,U                 ; axe y : y0 - y1
+        SUBB 3,U
+        BLS dly_c               ; y0 <= y1 : y croît (ou écart nul)
+        ADDA #4                 ; y diminue
+        STB dl_dy               ; |Δy| = y0 - y1
         BRA dly_d
-dly_z   CLR dl_dy
-        LDB #1
-        BRA dly_d
-dly_p   LDA 3,U
-        SUBA 1,U
-        STA dl_dy
-        LDB #2
-dly_d   ADDB dl_idx             ; indice = 3*indice(x) + indice(y)
-        LDX #dl_codes
-        ABX
-        LDB ,X                  ; octant 0..7
-        ORB #$10                ; commande « vecteur »
-        STB dl_cmd
+dly_c   LDB 3,U                 ; |Δy| = y1 - y0
+        SUBB 1,U
+        STB dl_dy
+dly_d   STA dl_cmd
         PULS A,B,X,U,PC
 
 ; gfx_draw : A = couleur, X -> x0, y0, cmd, |Δx|, |Δy| (5 octets prêts). Écrit les registres de l'EF9365.
@@ -151,10 +133,6 @@ gfx_seg PSHS A,B,X,U
         LDX #dl_rec
         JSR gfx_draw
         PULS A,B,X,U,PC
-
-; octant de l'EF9365 pour chaque (signe de Δx, signe de Δy) ; indice = 3*sx + sy, signe : 0 si <, 1 si =, 2 si >.
-; Concorde avec les tables sx/sy du circuit : 0 +x, 1 +x+y, 2 +y, 3 -x+y, 4 -y, 5 +x-y, 6 -x, 7 -x-y.
-dl_codes FCB 7,6,3,4,0,2,5,0,1
 
 ; ---------- liste d'affichage ----------
 ; gfx_lists : à l'init. Range les deux tampons, vide la liste « ancienne » (aucun effacement à la première trame).
@@ -358,15 +336,28 @@ dlt_e   CMPA gf_max
 dlt_en  INCA
         BRA dlt_e
 dlt_d   LDY gf_nseg             ; re-tracer toute la nouvelle liste, juste après les effacements
-dlt_dl  CMPY gf_new
+dltp    LDA EF                  ; attendre une fois que le circuit soit au repos
+        BITA #4
+        BEQ dltp
+        CLR XH                  ; points 0..255 : poids forts de X et Y nuls, posés une seule fois
+        CLR YH
+dltl    CMPY gf_new
         BHS dlt_sw
+dlta    LDA EF                  ; attendre le circuit avant chaque segment
+        BITA #4
+        BEQ dlta
         LDA ,Y                  ; couleur
-        LEAX 1,Y                ; X -> x0, y0, cmd, |Δx|, |Δy| (déjà calculés)
-        PSHS Y
-        JSR gfx_draw
-        PULS Y
+        STA REG1
+        LDD 1,Y                 ; x0, y0
+        STA XL
+        STB YL
+        LDD 4,Y                 ; |Δx|, |Δy|
+        STA DELTAX
+        STB DELTAY
+        LDA 3,Y                 ; commande (octant) : lance le tracé
+        STA EF
         LEAY GFX_REC,Y
-        BRA dlt_dl
+        BRA dltl
 dlt_sw  LDX gf_nseg             ; échanger neuf <-> ancien
         LDU gf_oseg
         STU gf_nseg
@@ -442,13 +433,26 @@ gf_erase STA gf_s
         LDD 2,X
         ADDD gf_oseg
         STD gf_off              ; fin
+gfep    LDA EF                  ; attendre une fois que le circuit soit au repos
+        BITA #4
+        BEQ gfep
+        CLR XH                  ; poids forts nuls, posés une seule fois
+        CLR YH
+        LDA #NOIR               ; effacement : couleur constante, posée une seule fois
+        STA REG1
 gfe_l   CMPY gf_off
         BHS gfe_e
-        LDA #NOIR
-        LEAX 1,Y                ; X -> x0, y0, cmd, |Δx|, |Δy| (déjà calculés)
-        PSHS Y
-        JSR gfx_draw
-        PULS Y
+gfea    LDA EF                  ; attendre le circuit avant chaque segment
+        BITA #4
+        BEQ gfea
+        LDD 1,Y                 ; x0, y0
+        STA XL
+        STB YL
+        LDD 4,Y                 ; |Δx|, |Δy|
+        STA DELTAX
+        STB DELTAY
+        LDA 3,Y                 ; commande (octant) : lance l'effacement
+        STA EF
         LEAY GFX_REC,Y
         BRA gfe_l
 gfe_e   PULS A,B,X,Y,U,PC
@@ -457,7 +461,6 @@ gfe_e   PULS A,B,X,Y,U,PC
 dl_col  RMB 1
 dl_dx   RMB 1
 dl_dy   RMB 1
-dl_idx  RMB 1
 dl_cmd  RMB 1
 dl_rec  RMB 5                   ; x0, y0, cmd, |Δx|, |Δy| : enregistrement du tracé immédiat
 gf_over RMB 1                   ; 1 si un segment a été abandonné (liste pleine) ; remis à 0 par dl_begin

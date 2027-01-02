@@ -231,6 +231,13 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 4.3 Renommage d'un symbole dans tout le projet (`textDocument/rename` dans le serveur de langage), à partir de l'index des usages (4.2). Réécrit toutes les occurrences du jeton dans les sources du projet ; ne touche pas les bibliothèques partagées, et refuse de renommer un symbole qui y est défini. Nom cible validé | `lsp_test.go` (`TestServeurLangageRenommage` : WorkspaceEdit limité au projet, définition + appels, nom invalide refusé) |
 
+## Itération 37, version 0.38.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
+| 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -281,7 +288,7 @@ But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et
 
 Bibliothèques livrées (0.20.0 à 0.33.0) : `math.inc`, `trig.inc` (`sin8`/`cos8`/`sinx`/`cosx`), `view.inc` (`vp_k`/`persp1`/`rotation`/`rot_angle`/`rot_point`), `gfx.inc` (tracé + liste d'affichage anti-scintillement, segments pré-calculés), `clip.inc`. Restent des optimisations et briques candidates ci-dessous, issues des mesures du portage.
 
-Gains mesurés par REBELWING : après 0.31.0, le calcul d'un TIE (54 points) passe de 139 678 à 103 419 cycles (−26 %). Après 0.32.0, pour trois objets de 30 segments, `dl_trace` tombe de 36 568 à 22 006 cycles (−40 %) tandis que la construction de liste monte de 41 093 à 50 915 (le pré-calcul s'y déplace) ; bilan du tour 112 099 → 106 627 (7,8 → 8,2 images/s), et les images aux objets incomplets passent de 23 % à 15 %. Tests du portage inchangés dans les deux cas. Après 0.33.0, `dl_decale` coûte ~2 217 cycles pour un objet de 30 segments (contre ~17 458 pour refaire la liste) : trois objets 106 627 → 98 058 cycles/tour (8,2 → 8,9 images/s) quand ils ne touchent pas les bords.
+Gains mesurés par REBELWING : après 0.31.0, le calcul d'un TIE (54 points) passe de 139 678 à 103 419 cycles (−26 %). Après 0.32.0, pour trois objets de 30 segments, `dl_trace` tombe de 36 568 à 22 006 cycles (−40 %) tandis que la construction de liste monte de 41 093 à 50 915 (le pré-calcul s'y déplace) ; bilan du tour 112 099 → 106 627 (7,8 → 8,2 images/s), et les images aux objets incomplets passent de 23 % à 15 %. Tests du portage inchangés dans les deux cas. Après 0.33.0, `dl_decale` coûte ~2 217 cycles pour un objet de 30 segments (contre ~17 458 pour refaire la liste) : trois objets 106 627 → 98 058 cycles/tour (8,2 → 8,9 images/s) quand ils ne touchent pas les bords. Après 0.38.0 (boucle directe de tracé/effacement, proposée et mesurée par REBELWING), l'effacement plus le re-tracé de trois objets passent de 21 511 à 11 558 cycles (10,0 → 11,0 images/s), et les images aux objets incomplets de 19 % à 9 %. L'octant par bits de signe (0.38.0) vise ~125 cycles au lieu de ~315 par segment dans `dl_line`, d'après le compte d'instructions du portage. Ces chiffres sont des mesures du portage ; de notre côté, les tests `gfx_test.go` confirment que le rendu reste exact (aucune image fausse). La boucle directe suppose que les poids forts `XH`/`YH` de l'EF9365 restent nuls d'un trait à l'autre, ce qui est vrai pour des points 0..255 sur l'émulateur, non vérifié sur un circuit réel.
 
 Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 
