@@ -291,6 +291,7 @@ Commencer par `INCLUDE "depart.inc"`, qui va à l'étiquette `debut`. Finir par 
 | `musique.inc` | musique et bruitages, avant `outils.inc` |
 | `fichiers.inc` | `lis_fichier`, `garde_fichier` ; avant `outils.inc` |
 | `sprites.inc` | `sprite`, `motif`, `disque`, `polygon`, `prend`, `pose`, `copie`, `touche` |
+| `math.inc` | calculs 16 bits pour les jeux : `mul16u`, `mul16s` (produit 32 bits signé dans `m_r`) ; gros-boutien, variables de travail en $C200-$C20F |
 | `outils.inc` | `prepare`, `efface`, `attente`, `trame`, `carre`, `ecris`, `dessin`, `touches`, `note`, `silence`, `son` |
 
 L'usage de chaque routine est au-dessus d'elle, dans `biblio/asm`. Le plus souvent : A = x, B = y, X = données, et la couleur dans la variable `couleur` (constantes `BLANC` à `NOIR`).

@@ -1,0 +1,33 @@
+# 0007 : bibliothèques de jeu (calcul, vecteurs)
+
+Date : 2027-01-02. État : accepté. En cours : 8.1 multiplication livrée (0.20.0).
+
+Besoin : un vrai jeu 3D vectoriel (portage REBELWING, Star Wars arcade → Squale, mené dans une session voisine) a besoin d'une « math box logicielle » (multiplication et division 16 bits signées, sinus/cosinus, réciproque pour la perspective) et d'un affichage vectoriel anti-scintillement (liste d'affichage à slots, découpage Cohen-Sutherland). Le partage de bibliothèques existe depuis l'épopée 3 (ADR 0005) : le mécanisme est là, le **contenu** manque. Ces briques, éprouvées dans le portage, remontent en bibliothèque SqForge.
+
+## Décisions
+
+- **Dans la bibliothèque standard embarquée `biblio/asm`**, pas en bibliothèque externe `bibliotheques/`. Un projet écrit simplement `INCLUDE "math.inc"` : aucune dépendance à déclarer, aucune copie à placer, et surtout le code est **embarqué dans l'exécutable sqforge et couvert par ses tests**. (Choix arrêté avec la session REBELWING, qui a adapté son projet en ce sens.)
+- **Fichiers** : `math.inc` (multiplication, division), `trig.inc` (sinus/cosinus Q15), `view.inc` (perspective, réciproque), `clip.inc` (découpage Cohen-Sutherland), `gfx.inc` (liste d'affichage à slots sur l'EF9365).
+- **Conventions** : gros-boutien (poids fort à l'adresse basse, comme `LDD`/`STD`) ; angles et sinus en Q15 ; résultat d'un produit sur 32 bits dans `m_r`.
+- **Variables de travail en adressage étendu, dans un bloc fixe réservé** ($C200-$C20F pour `math.inc`), **pas en page zéro**. Une routine partagée doit être appelable à tout moment — y compris pendant un tracé, où la page directe vaut $F0 ; l'adressage étendu est indépendant de DP. C'est le point de généralisation par rapport au code d'origine du portage, qui optimisait en page zéro. Le projet réserve le bloc ; on documente son adresse.
+- **Correction prouvée sur l'émulateur.** Chaque routine est vérifiée par un test qui l'assemble, l'exécute sur le cœur 6809 de Phosquale sur des jeux d'entrées, lit le résultat en mémoire et le compare à une référence calculée en Go (`calcul_test.go`). Aucune confiance aveugle dans l'assembleur écrit à la main.
+- **Découpage à fenêtre réglable.** Le découpage Cohen-Sutherland sera généralisé avec un vrai `CMPD` sur `clip_xmin..clip_ymax`, et non l'optimisation « octet de poids fort » valable seulement quand la fenêtre est l'écran entier.
+
+## Découpage (épopée 8, au plan agile)
+
+- **8.1 Multiplication** : `mul16u`, `mul16s` (produit non signé + correction de signe). *Fait (0.20.0).*
+- **8.2 Division** : `div32s` (32/16 signé, tronqué vers zéro, saturé ±32767).
+- **8.3 Trigonométrie** : `sin8`/`cos8`, `sinx`/`cosx`, tables Q15 générées.
+- **8.4 Perspective** : `persp1`, `vp_k`, table de réciproques `rcp8`.
+- **8.5 Découpage** : `clip_line` Cohen-Sutherland, fenêtre réglable.
+- **8.6 Liste d'affichage** : slots anti-scintillement sur l'EF9365 (effacement des seuls segments modifiés, échange de deux listes).
+
+## Collaboration
+
+REBELWING (projet `starwar09`) est le **premier consommateur** : il câble ces routines, remonte tout écart de convention ou manque d'API par message, et fournit des cas de test (projection, découpage, affichage au pixel) qui serviront de gabarit à la future commande `sqforge tester` (épopées 5 et 7). Frontières : SqForge ne touche pas à `starwar09`, REBELWING ne touche pas à sqforge ; chacun commite chez soi ; bmarty tranche les vraies décisions (priorité, nommage public, fidélité).
+
+## Alternatives écartées
+
+- **Bibliothèque externe `bibliotheques/calcul`** (façon ADR 0005) : ne serait ni embarquée ni testée dans sqforge, et imposerait une copie sur disque. Rejeté au profit de la bibliothèque standard.
+- **Variables de travail en page zéro** : plus rapide, mais l'adressage direct dépend de DP, donc dangereux pour une routine appelable pendant un tracé. Rejeté pour la lib standard (un projet peut toujours se faire un raccourci page zéro localement).
+- **Réécrire les routines de zéro plutôt que partir du code éprouvé du portage** : pour les routines délicates (division, découpage), on part de la version prouvée fournie par REBELWING et on la généralise, au lieu d'inventer.

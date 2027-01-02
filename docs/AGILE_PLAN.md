@@ -127,6 +127,14 @@ Première étape de l'épopée « Éditeur ouvert » (`docs/adr/0006-editeur-ouv
 |---|---|
 | 4.2 J'atteins la définition d'un symbole et je liste ses usages à travers les fichiers et les bibliothèques (`textDocument/definition`, `references`) | `lsp_test.go` |
 
+## Itération 19, version 0.20.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.1 `biblio/asm/math.inc` : multiplication 16 bits `mul16u` et `mul16s` (signée), pour les jeux | `calcul_test.go` (exécution émulée comparée à une référence) |
+
+Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibliotheques-jeu.md`), issue du portage REBELWING.
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -150,6 +158,8 @@ But : piloter un programme émulé sans l'atelier, pour la CI, les démos et les
 | 5.1 `sqforge` rejoue un scénario d'entrées (touches/manette, image par image) en headless | tester une boucle de jeu, pas seulement un écran figé |
 | 5.2 J'enregistre un GIF/APNG reproductible d'une exécution scriptée | démos et documentation vivantes |
 | 5.3 Un test vérifie l'état après un scénario d'entrées rejoué | couverture du gameplay en CI |
+| 5.4 Je joue une séquence d'entrées horodatées et j'asserte l'état **affiché** (texte, segments, page courante : titre, HUD, pause, boucle d'attraction) | tester l'IHM du jeu, pas que la logique (demandé par bmarty via REBELWING) |
+| 5.5 `sqforge tester` : compiler un `tests/` C du projet contre le cœur d'émulation, avec accès au `.bin`, au `.sym` (résolution de symboles), à la mémoire et à l'état machine | cadre de test de fidélité par projet (gabarit TANKHUNTER) |
 
 ### Épopée 6 — Débogueur avancé
 
@@ -168,9 +178,24 @@ But : compléter le débogueur (déjà riche : points d'arrêt, pas à pas, regi
 | 7.1 Mes tests vérifient l'état par nom de variable (via les repères), au lieu d'adresses en dur (`0xC300`…) | tests robustes aux changements de mapping |
 | 7.2 Je réduis la taille du code C : CMOC optimise déjà par défaut (peephole), mais le surcoût de promotion entière sur les comparaisons d'octets reste ; mesurer, et documenter les patrons C économes | perf du C sans réécrire en asm |
 | 7.3 Je publie une bibliothèque et je la retrouve par un registre versionné, avec dépendances déclarées | le partage est local, sans versions ni dépendances (écarté par l'ADR 0005) |
+| 7.4 L'atelier montre le budget cycles (cycles par trame, trames en retard) | indispensable à 0,875 MHz ; faisable, le cœur compte les cycles par instruction |
+| 7.5 J'étends la couverture Playwright de l'atelier aux parcours projet (ouvrir, construire, lancer, point d'arrêt, lire une variable) | tester l'IHM de l'atelier lui-même (demandé par bmarty) |
+
+### Épopée 8 — Bibliothèques de jeu (calcul, vecteurs)
+
+But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et l'affichage vectoriel dont tout jeu 3D a besoin, éprouvés sur le portage REBELWING. Conception : `docs/adr/0007-bibliotheques-jeu.md`.
+
+| Histoire | Intérêt |
+|---|---|
+| 8.2 `div32s` : division 32/16 signée, tronquée vers zéro, saturée ±32767 | indispensable à la perspective |
+| 8.3 `trig.inc` : `sin8`/`cos8`, `sinx`/`cosx`, tables Q15 | rotations et orientations |
+| 8.4 `view.inc` : perspective `persp1`/`vp_k`, table de réciproques `rcp8` | projection 3D → écran |
+| 8.5 `clip.inc` : découpage Cohen-Sutherland à fenêtre réglable | segments hors écran |
+| 8.6 `gfx.inc` : liste d'affichage à slots anti-scintillement (EF9365) | affichage vectoriel stable |
 
 ### Divers
 
 | Histoire | Intérêt |
 |---|---|
 | 2.6 Essai sur un vrai Squale ou sur FPGA | rien n'y a été essayé |
+| I/O Importer une source 6809 externe (désassemblage AS09/S19) vers la syntaxe de la forge | reprendre du code existant |
