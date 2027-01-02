@@ -127,3 +127,61 @@ b2      FCB 150,110,190,110
 	att("mobile B neuf", 170, 110, '0')    // slot 2 déplacé : tracé
 	att("mobile B ancien", 170, 150, '7')  // ... ancienne position effacée
 }
+
+// TestGfxScinde vérifie l'API scindée dl_compare / trame / dl_trace : la comparaison se fait avant le
+// retour du faisceau, l'effacement et le re-tracé après. Même résultat que dl_flush : décor recopié
+// conservé, mobile déplacé effacé puis re-tracé.
+func TestGfxScinde(t *testing.T) {
+	const src = `        INCLUDE "depart.inc"
+debut   JSR gfx_lists
+        JSR prepare
+        ; --- trame 1 : décor (slot 0) + un mobile (slot 1) ---
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        LDA #BLANC
+        LDX #decor
+        JSR dl_line
+        LDA #1
+        JSR dl_slot
+        LDA #BLANC
+        LDX #a1
+        JSR dl_line
+        JSR dl_compare
+        JSR trame
+        JSR dl_trace
+        ; --- trame 2 : décor recopié + mobile déplacé ---
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        JSR dl_recopie
+        LDA #1
+        JSR dl_slot
+        LDA #BLANC
+        LDX #a2
+        JSR dl_line
+        JSR dl_compare
+        JSR trame
+        JSR dl_trace
+spin    BRA spin
+decor   FCB 60,60,100,60
+a1      FCB 60,150,100,150
+a2      FCB 60,190,100,190
+        INCLUDE "gfx.inc"
+        INCLUDE "outils.inc"
+`
+	p := avecSource(t, "asm", src)
+	e := ecranT(t, p, "400")
+	if len(e) != 256 {
+		t.Fatalf("écran de %d lignes", len(e))
+	}
+	pix := func(x, y int) byte { return e[255-y][x] }
+	att := func(nom string, x, y int, c byte) {
+		if g := pix(x, y); g != c {
+			t.Errorf("%s (%d,%d) : signe %q, %q attendu", nom, x, y, g, c)
+		}
+	}
+	att("décor recopié", 80, 60, '0')     // slot 0 inchangé d'office (recopie) : survit
+	att("mobile neuf", 80, 190, '0')      // slot 1 déplacé : tracé
+	att("mobile ancien", 80, 150, '7')    // ... ancienne position effacée
+}
