@@ -1,0 +1,3 @@
+nom = "OBJET3D"
+langage = "asm"
+supports = ["cartouche"]

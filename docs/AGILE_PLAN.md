@@ -238,6 +238,20 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 | 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
 | 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
 
+## Itération 47, version 0.48.0 : démonstration objet3d et reconnaissance des modèles par l'éditeur
+
+| Histoire | Vérifiée par |
+|---|---|
+| Exemple `objet3d` : maison et flèche en fil de fer qui tournent et traversent l'écran (liste d'affichage anti-scintillement) ; modèles `dessins/formes.fil` ; parti de `essais/objet` du portage (EUPL-1.2) | `TestObjet3dDemo` (construit et trace à l'écran) |
+| `aide.go` : l'éditeur reconnaît les modèles `dessins/*.fil` (`objet NOM` → `NOM_d`) | `TestNomsDesRessources` (exemple `objet3d`) |
+
+## Itération 46, version 0.47.0 : objets 3D en fil de fer (8.9)
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.9 `objet3d.inc` : tourne, place, projette et trace un objet en fil de fer (remontée du portage REBELWING, interface stabilisée). `o3_matrice`/`o3_matrice3` + `o3_dessine` (avec coupe au plan proche) ; chemin rapide `o3_visible`/`o3_produits`/`o3_points`/`o3_liste` et `o3_glisse`/`o3_decale`. Réutilise trig, math, view (`rcp8`), clip, gfx | `TestObjet3dProjection` (≤ ~1 point vs calcul exact, 36 poses), `TestObjet3dEcran` (rendu bout en bout) |
+| 8.9 modèles `dessins/*.fil` : compilateur de modèles en Go (`internal/forge/objet3d.go`), format texte `objet`/`point`/`trait`, émet les tables et réserve `o3_prod`/`O3_POINTS` ; la forge reste autonome (plus d'outil Python externe) | `TestModeleFil` (tables justes, fautes refusées) |
+
 ## Itération 45, version 0.46.0 : allègement du chemin du fond (8.12d)
 
 | Histoire | Vérifiée par |
@@ -342,7 +356,7 @@ Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 
 | Histoire | Intérêt |
 |---|---|
-| 8.9 `object3d.inc` : rotation en espace modèle (produits des coordonnées distinctes par la matrice une fois, puis sommes par point) — à spécifier quand REBELWING aura éprouvé l'interface (première version dans son projet, pas encore stable, manque le découpage en profondeur) | REBELWING mesure 31 133 cycles pour le même TIE avec deux axes de rotation |
+| 8.9 `objet3d.inc` : objets 3D fil de fer (rotation en espace modèle, projection, coupe au plan proche, glisse/décale) + modèles `dessins/*.fil` compilés par la forge — **livré 0.47.0** | livré ; interface éprouvée par REBELWING dans son jeu (leur ADR 0009) |
 | 8.10 `clip.inc` : sortie rapide pour un trait entièrement dedans ou entièrement d'un même côté dehors, valable pour toute fenêtre (sans `div32s`) | REBELWING : tri manuel (fenêtre 0..255 seulement) fait passer « découpage + liste » de 67 298 à 40 435 cycles / 94 segments |
 | 8.12 `musique.inc` : moteur de bruitages multi-voies à priorités (demande REBELWING) — **complet**. 8.12a son_lance/son_stop, priorités, mélangeur arbitré (0.43.0) ; 8.12b son_fond/son_fond_v, fond en boucle qui reprend après un bruitage (0.44.0) ; 8.12c son_trame, avance sous l'interruption de trame (0.45.0) + correctif arrete | livré, validé par REBELWING sur son jeu (effets, priorités, volume du fond, interruption, coûts mesurés) |
 | 8.12d `musique.inc` : alléger le chemin du fond (drapeau `fo_calme`, `joue` saute les trames stables) — **livré 0.46.0**, gains mesurés par REBELWING (combat 82 968 → 79 208, tranchée 78 095 → 75 336) | livré ; l'API n'a pas changé |

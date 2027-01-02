@@ -90,12 +90,13 @@ type Ressource struct {
 }
 
 var (
-	sortes = map[string]string{".spr": "sprite", ".img": "image", ".til": "tuiles", ".map": "carte", ".mus": "musique", ".son": "bruitage", ".dat": "fichier"}
+	sortes = map[string]string{".spr": "sprite", ".img": "image", ".til": "tuiles", ".map": "carte", ".mus": "musique", ".son": "bruitage", ".dat": "fichier", ".fil": "modele"}
 
 	reResSprite = re(`^sprite (` + nomDessin + `) (\d+) (\d+)\s*$`)
 	reResGlisse = re(`^glisse (-?\d+) (-?\d+)`)
 	reResTuiles = re(`^tuiles (` + nomDessin + `) (\d+)`)
 	reResTuile  = re(`^tuile (\S) (` + nomDessin + `)(?: (\d+))?\s*$`)
+	reResObjet  = re(`^objet (` + nomDessin + `)\s*$`)
 	reResAutre  = re(`^(image|carte|musique|effet|fichier) (` + nomDessin + `)\b(.*)`)
 )
 
@@ -141,6 +142,10 @@ func ressources(d string) []Ressource {
 					ajoute(m[1], n+1, "tuiles de "+m[2]+" points")
 				} else if m := reResTuile.FindStringSubmatch(x); m != nil && dernier != nil {
 					dernier.X = append(dernier.X, dernier.N+"_"+m[2])
+				}
+			case "modele":
+				if m := reResObjet.FindStringSubmatch(x); m != nil {
+					ajoute(m[1]+"_d", n+1, "objet 3D en fil de fer", m[1]+"_v", m[1]+"_r", m[1]+"_l")
 				}
 			default:
 				m := reResAutre.FindStringSubmatch(x)

@@ -291,7 +291,9 @@ Côté programme, inclure `math.inc`, `trig.inc`, `view.inc`, `clip.inc`, `gfx.i
 | `o3_visible`, `o3_produits`, `o3_points`, `o3_liste` | chemin rapide, pour plusieurs objets bien devant |
 | `o3_glisse`, `o3_decale` | rejouent la forme de la trame précédente, déplacée, sans tout recalculer |
 
-Usage simple : `o3_matrice` (ou `o3_matrice3`), puis `o3_dessine`. Projection : `x = 128 + 256 × côté / distance`, de même pour la hauteur vers le haut.
+Usage simple : `o3_matrice` (ou `o3_matrice3`), puis `o3_dessine`. Projection : `x = 128 + 256 × côté / distance`, de même pour la hauteur vers le haut. L'exemple `objet3d` (une maison et une flèche qui tournent et traversent l'écran) montre la boucle complète avec la liste d'affichage anti-scintillement.
+
+Dès qu'un projet a un `.fil`, la forge définit elle-même `O3_POINTS` (le plus gros objet) et réserve `o3_prod` : ne pas les redéfinir. Réserver le tampon `o3_sortie` (4 octets par point) **après** `INCLUDE "dessins.inc"`, pour que `O3_POINTS` soit déjà connu (`RMB 4*O3_POINTS`).
 
 ## Fichiers de la disquette
 

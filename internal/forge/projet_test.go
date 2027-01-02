@@ -47,7 +47,7 @@ func TestAideSuitLaBibliotheque(t *testing.T) {
 
 // L'aide nomme les dessins comme la chaîne.
 func TestNomsDesRessources(t *testing.T) {
-	for _, e := range []string{"mine", "vitrine", "cueille", "etoiles"} {
+	for _, e := range []string{"mine", "vitrine", "cueille", "etoiles", "objet3d"} {
 		p, err := Ouvre(filepath.Join(racine, "exemples", e))
 		verifieErr(t, err)
 		d, err := prepare(p)

@@ -177,6 +177,20 @@ func TestObjet3dEcran(t *testing.T) {
 	}
 }
 
+// TestObjet3dDemo : l'exemple objet3d se construit et trace bien un objet en fil de fer à l'écran.
+func TestObjet3dDemo(t *testing.T) {
+	t.Parallel()
+	e := ecranT(t, copieExemple(t, "objet3d"), "70") // l'objet s'est approché : bien visible
+	blancs := 0
+	for _, l := range e {
+		blancs += strings.Count(l, "0") + strings.Count(l, "1") // blanc ou jaune
+	}
+	// un fil de fer : assez de points pour un objet, loin de l'écran entier
+	if blancs < 30 || blancs > 20000 {
+		t.Errorf("%d points allumés : ni un objet en fil de fer, ni un écran plein attendu", blancs)
+	}
+}
+
 // TestModeleFil : le compilateur de modèles fil de fer — tables justes et fautes refusées, sans émulateur.
 func TestModeleFil(t *testing.T) {
 	t.Parallel()

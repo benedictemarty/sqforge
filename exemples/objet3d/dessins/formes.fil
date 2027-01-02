@@ -1,0 +1,24 @@
+; Deux formes d'essai en fil de fer, pour la démonstration de objet3d.
+objet maison
+point a -150 -100 -100
+point b  150 -100 -100
+point c  150  100 -100
+point d -150  100 -100
+point e -150 -100   50
+point f  150 -100   50
+point g  150  100   50
+point h -150  100   50
+point i -150    0  150
+point j  150    0  150
+trait a b c d a e f g h d
+trait b f j i e h i
+trait c g j
+objet fleche
+point nez    200    0   0
+point gauche -120 -160  0
+point droite -120  160  0
+point creux   -60    0  0
+point dos     -90    0 70
+trait nez gauche creux droite nez dos gauche
+trait dos droite
+trait dos creux
