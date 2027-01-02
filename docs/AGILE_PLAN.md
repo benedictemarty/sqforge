@@ -147,6 +147,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.4 `biblio/asm/view.inc` : perspective `vp_k`/`persp1` (offset écran = 256·v/profondeur, réciproque 8 bits) | `calcul_test.go` (exécution émulée comparée à la référence en virgule fixe) |
 
+## Itération 22, version 0.23.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.2 `biblio/asm/math.inc` : `div32s` — division 32/16 signée, troncature vers zéro, saturation ±32767 | `calcul_test.go` (exécution émulée : signes, division par zéro, saturation) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -199,8 +205,8 @@ But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et
 
 | Histoire | Intérêt |
 |---|---|
-| 8.2 `div32s` : division 32/16 signée, tronquée vers zéro, saturée ±32767 | découpage (interpolation de segments) et calculs exacts |
 | 8.3b `trig.inc` : `sinx`/`cosx` (interpolés, demi-pas) | orientations plus fines que 256 pas |
+| 8.7 `view.inc` : `rotation` tout-fait (sin/cos + mul16s, arrondi) | rotation caméra d'un point, sans recâbler mul16s |
 | 8.5 `clip.inc` : découpage Cohen-Sutherland à fenêtre réglable | segments hors écran |
 | 8.6 `gfx.inc` : liste d'affichage à slots anti-scintillement (EF9365) | affichage vectoriel stable |
 

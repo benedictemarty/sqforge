@@ -1,6 +1,6 @@
 # 0007 : bibliothèques de jeu (calcul, vecteurs)
 
-Date : 2027-01-02. État : accepté. Livré : 8.1 multiplication (0.20.0) ; 8.3 sinus/cosinus `sin8`/`cos8` (0.21.0) ; 8.4 perspective `vp_k`/`persp1` (0.22.0). En cours : division `div32s` (source éprouvée reçue de REBELWING), puis `sinx`/`cosx`, découpage, liste d'affichage.
+Date : 2027-01-02. État : accepté. Livré : 8.1 multiplication (0.20.0) ; 8.3 sinus/cosinus `sin8`/`cos8` (0.21.0) ; 8.4 perspective `vp_k`/`persp1` (0.22.0) ; 8.2 division `div32s` (0.23.0). En cours : `sinx`/`cosx`, découpage, liste d'affichage. `div32s` a été généralisé à partir de la version éprouvée de REBELWING (TANKHUNTER), mais sans son raccourci « 8 tours » non justifié par le raisonnement : 16 itérations maîtrisées, signe gardé sur la pile (aucune variable de travail en plus).
 
 Convention de `persp1` (tranchée avec REBELWING) : **rend l'offset signé**, pas la coordonnée déjà centrée. Le centrage (x = 128 + offset, y = horizon − offset) reste à l'appelant, car la vue 3D et le HUD/radar n'ont ni le même centre ni la même échelle ; un offset composable sert les deux. Focale 256.
 

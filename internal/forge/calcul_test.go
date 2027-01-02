@@ -37,6 +37,62 @@ func persp(v int16, depth uint16) int16 {
 	return int16((int(v) * K) >> (8 + s)) // décalage arithmétique (vers -∞)
 }
 
+// div32s reproduit la sémantique de div32s (math.inc) : division signée, troncature vers zéro, saturation ±32767.
+func div32sRef(n int32, d int16) int16 {
+	if d == 0 {
+		if n < 0 {
+			return -32767
+		}
+		return 32767
+	}
+	q := int64(n) / int64(d) // Go tronque vers zéro, comme la routine
+	if q > 32767 {
+		q = 32767
+	}
+	if q < -32767 {
+		q = -32767
+	}
+	return int16(q)
+}
+
+func TestCalculDiv(t *testing.T) {
+	cas := []struct {
+		n int32
+		d int16
+	}{
+		{1000, 77}, {-1000, 77}, {1000, -77}, {-1000, -77},
+		{7, 2}, {-7, 2}, {60000, 3}, {-60000, 3},
+		{100000, 2}, {5, 0}, {-5, 0}, {32767, 1}, {-32768, 1}, {0, 5}, {123456, 789},
+	}
+	var prog strings.Builder
+	prog.WriteString("        INCLUDE \"depart.inc\"\ndebut\n")
+	var voulus []int
+	ordres := []string{"300"}
+	for k, c := range cas {
+		buf := 0xC500 + 2*k
+		u := uint32(c.n)
+		fmt.Fprintf(&prog,
+			"        LDD #$%04X\n        STD $C208\n        LDD #$%04X\n        STD $C20A\n        LDD #$%04X\n        STD $C20C\n        JSR div32s\n        LDD $C20E\n        STD $%04X\n",
+			u>>16, u&0xFFFF, uint16(c.d), buf)
+		at := uint16(div32sRef(c.n, c.d))
+		voulus = append(voulus, int(byte(at>>8)), int(byte(at)))
+		ordres = append(ordres, fmt.Sprintf("m:%X", buf), fmt.Sprintf("m:%X", buf+1))
+	}
+	prog.WriteString("spin    BRA spin\n        INCLUDE \"math.inc\"\n")
+
+	p := avecSource(t, "asm", prog.String())
+	lus := cartoucheT(t, p, ordres...)
+	if len(lus) != len(voulus) {
+		t.Fatalf("lu %d octets, voulu %d", len(lus), len(voulus))
+	}
+	for k, c := range cas {
+		at := uint16(div32sRef(c.n, c.d))
+		if lus[2*k] != voulus[2*k] || lus[2*k+1] != voulus[2*k+1] {
+			t.Errorf("div32s(%d / %d) : lu %02X%02X, voulu %04X", c.n, c.d, lus[2*k], lus[2*k+1], at)
+		}
+	}
+}
+
 func TestView(t *testing.T) {
 	cas := []struct {
 		v int16
