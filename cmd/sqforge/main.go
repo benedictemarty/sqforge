@@ -28,6 +28,7 @@ const aide = `Forge logicielle pour le Squale d'Apollo 7 : assembleur, C et BASI
   sqforge importer SOURCE SORTIE.img [-l LARGEUR] [-H HAUTEUR] [--garder-noir]
                                                                 convertit une image PNG, JPEG ou GIF ;
                                                                 le noir devient transparent, sauf avec --garder-noir
+  sqforge lsp                                                   serveur de langage (LSP) sur l'entrée/sortie standard
   sqforge version
 `
 
@@ -59,6 +60,12 @@ var commandes = map[string]struct {
 	"ecran":      {2, 2, []option{support, images}, ecran},
 	"importer":   {2, 2, []option{largeur, hauteur, noir}, importer},
 	"atelier":    {0, 0, []option{dossier, port, seul}, atelier},
+	"lsp":        {0, 0, nil, servirLangage},
+}
+
+// servirLangage ouvre le serveur de langage sur l'entrée/sortie standard, pour un éditeur (VS Code…).
+func servirLangage(_ []string, _ map[string]string) error {
+	return forge.ServeurLangage(os.Stdin, os.Stdout)
 }
 
 // usage : commande mal écrite, code 2.

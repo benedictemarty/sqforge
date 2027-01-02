@@ -113,6 +113,14 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 
 Épopée « Bibliothèques réutilisables » entièrement livrée (A–E).
 
+## Itération 17, version 0.18.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 4.1 J'édite un projet hors de l'atelier : `sqforge lsp` sert propositions, survol et fautes à un éditeur (VS Code…) par le protocole LSP | `lsp_test.go` |
+
+Première étape de l'épopée « Éditeur ouvert » (`docs/adr/0006-editeur-ouvert.md`).
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -123,7 +131,6 @@ But : remplacer l'outillage à base d'expressions régulières par du sémantiqu
 
 | Histoire | Intérêt |
 |---|---|
-| 4.1 Un serveur de langage (LSP) expose, pour asm/C/BASIC, les symboles du projet et des bibliothèques : survol typé, diagnostics, propositions sémantiques | socle réutilisable, précision supérieure aux regex |
 | 4.2 J'atteins la définition d'un symbole et je liste ses usages à travers les fichiers et les bibliothèques | navigation de code réelle |
 | 4.3 Je renomme un symbole (routine, constante, étiquette) dans tout le projet d'un coup | refactorisation sûre |
 | 4.4 J'édite mon projet sqforge dans VS Code via une extension minimale qui branche le serveur | édition agnostique, hors atelier |

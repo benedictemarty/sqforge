@@ -99,6 +99,10 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 - **Renuméroter** (BASIC) : de dix en dix, `GOTO`, `GOSUB`, `THEN`, `ELSE`, `RESTORE` et `RESUME` compris. Refusé si un renvoi vise une ligne absente.
 - **Assembleur** : Tab va à la colonne suivante, Entrée revient en colonne 8 ; une instruction inconnue est en rouge.
 
+### Éditer hors de l'atelier (serveur de langage)
+
+`sqforge lsp` ouvre un serveur de langage (LSP) sur l'entrée/sortie standard, pour éditer un projet sqforge dans un éditeur compatible (VS Code…) sans l'atelier. Il donne, dans les trois langages, les **propositions** (mots du langage, ressources et bibliothèques du projet), le **survol** qui explique un mot, et les **fautes** pendant la frappe (la même construction que l'atelier). Le projet est celui qui contient le `sqforge.toml` au-dessus du fichier ouvert.
+
 ### La machine et le débogueur
 
 **Lancer** démarre le programme dans la machine de l'atelier, à droite. Un clic sur l'écran lui donne le clavier. Manette : celle du PC, ou le pavé numérique (8, 2, 4, 6 ; 0 pour tirer). **Déboguer** démarre de même, mais s'arrête à la première ligne.
