@@ -219,6 +219,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | Assemblage conditionnel `IFDEF`/`IFNDEF`/`ELSE`/`ENDC` dans `internal/asm`, pour régler un paramètre de bibliothèque avant l'`INCLUDE` ; `gfx.inc` enveloppe `GFX_SEGMAX` dans `IFNDEF` | `asm_test.go` (`TestConditionnel`, `TestConditionnelInclude`, `TestConditionnelFautes`), `gfx_test.go` (`TestGfxSegmax`) |
 
+## Itération 35, version 0.36.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 7.5 Couverture Playwright des parcours projet : ouvrir un projet existant par le sélecteur, état gardé au rechargement (projet rouvert, point d'arrêt conservé), ajout puis retrait d'un fichier (corbeille `build/corbeille`), export d'archive `.zip` puis réimport (nom pris → suffixe). Construire, lancer, poser un point d'arrêt et lire une variable étaient déjà couverts par `test_atelier.js` et `test_debogue.js` ; ce test comble les parcours manquants sans les redoubler | `test_projet.js` |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -263,7 +269,6 @@ But : compléter le débogueur (déjà riche : points d'arrêt, pas à pas, regi
 | 7.2 Je réduis la taille du code C : CMOC optimise déjà par défaut (peephole), mais le surcoût de promotion entière sur les comparaisons d'octets reste ; mesurer, et documenter les patrons C économes | perf du C sans réécrire en asm |
 | 7.3 Je publie une bibliothèque et je la retrouve par un registre versionné, avec dépendances déclarées | le partage est local, sans versions ni dépendances (écarté par l'ADR 0005) |
 | 7.4 L'atelier montre le budget cycles (cycles par trame, trames en retard) | indispensable à 0,875 MHz ; faisable, le cœur compte les cycles par instruction |
-| 7.5 J'étends la couverture Playwright de l'atelier aux parcours projet (ouvrir, construire, lancer, point d'arrêt, lire une variable) | tester l'IHM de l'atelier lui-même (demandé par bmarty) |
 
 ### Épopée 8 — Bibliothèques de jeu (calcul, vecteurs)
 

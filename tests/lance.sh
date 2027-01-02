@@ -21,6 +21,7 @@ part valeurs node --test tests/test_valeurs.js
 part son node --test tests/test_son.js
 part code node tests/test_code.js
 part atelier node tests/test_atelier.js
+part projet node tests/test_projet.js
 part onglets node tests/test_onglets.js
 part apercu node tests/test_apercu.js
 for l in asm c basic; do part debogue-$l node tests/test_debogue.js $l; done
