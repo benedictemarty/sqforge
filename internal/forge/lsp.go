@@ -4,6 +4,7 @@ package forge
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -38,6 +39,7 @@ type serveurLangage struct {
 	mu       sync.Mutex             // protège docs et minuteurs
 	docs     map[string]string      // uri -> texte courant
 	minuteur map[string]*time.Timer // fautes différées par uri
+	enProc   bool                   // embarqué dans l'atelier : fautes calculées tout de suite, sans minuteur
 	fini     bool
 }
 
@@ -58,6 +60,37 @@ func ServeurLangage(in io.Reader, out io.Writer) error {
 		}
 	}
 	return nil
+}
+
+// Langage : le serveur de langage embarqué dans l'atelier, appelé en procédure au lieu d'un sous-processus
+// « sqforge lsp ». Même logique que ServeurLangage (un seul paquet, pas de double implémentation, ADR 0006) :
+// chaque requête passe un message JSON-RPC et récupère les messages sortants (réponse et notifications,
+// chacun encadré de son en-tête Content-Length, comme sur stdio). Les fautes sont calculées tout de suite,
+// sans minuteur. Un seul appel à la fois (l'atelier sert un utilisateur).
+type Langage struct {
+	s   *serveurLangage
+	mu  sync.Mutex
+	buf bytes.Buffer
+}
+
+// NouveauLangage prépare un serveur de langage embarqué.
+func NouveauLangage() *Langage {
+	l := &Langage{}
+	l.s = &serveurLangage{docs: map[string]string{}, minuteur: map[string]*time.Timer{}, enProc: true}
+	l.s.ecrivain = &l.buf
+	return l
+}
+
+// Traite passe un message LSP (corps JSON-RPC) au serveur et rend les octets écrits en réponse.
+func (l *Langage) Traite(corps []byte) []byte {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.buf.Reset()
+	var m messageRPC
+	if json.Unmarshal(corps, &m) == nil {
+		l.s.traite(m)
+	}
+	return append([]byte(nil), l.buf.Bytes()...)
 }
 
 // lit un message encadré par son en-tête Content-Length.
@@ -157,7 +190,11 @@ func (s *serveurLangage) traite(m messageRPC) {
 			s.mu.Lock()
 			s.docs[p.TextDocument.URI] = p.TextDocument.Text
 			s.mu.Unlock()
-			go s.fautes(p.TextDocument.URI)
+			if s.enProc {
+				s.fautes(p.TextDocument.URI)
+			} else {
+				go s.fautes(p.TextDocument.URI)
+			}
 		}
 	case "textDocument/didChange":
 		var p paramsTexte
@@ -165,7 +202,11 @@ func (s *serveurLangage) traite(m messageRPC) {
 			s.mu.Lock()
 			s.docs[p.TextDocument.URI] = p.ContentChanges[len(p.ContentChanges)-1].Text
 			s.mu.Unlock()
-			s.planifie(p.TextDocument.URI)
+			if s.enProc {
+				s.fautes(p.TextDocument.URI)
+			} else {
+				s.planifie(p.TextDocument.URI)
+			}
 		}
 	case "textDocument/didClose":
 		var p paramsTexte

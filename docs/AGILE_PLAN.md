@@ -238,6 +238,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 | 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
 | 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
 
+## Itération 40, version 0.41.0 : socle de 4.5
+
+| Histoire | Vérifiée par |
+|---|---|
+| 4.5a (socle) L'atelier embarque le serveur de langage en procédure (`NouveauLangage` : même logique que `sqforge lsp`, fautes calculées tout de suite, un appel à la fois) et l'expose sur `POST /api/langage` (transport HTTP, déjà en place ; pas de WebSocket ni de dépendance). Additif : `code.js` n'est pas encore touché. La bascule de `code.js` (complétion, puis définition/usages/renommage/survol, puis fautes) du regex vers cette route viendra aux étapes suivantes de 4.5 | `lsp_test.go` (`TestLangageEmbarque`), `serveur_test.go` (`TestLangageRoute`) |
+
 ## Itération 39, version 0.40.0 : terminée
 
 | Histoire | Vérifiée par |
@@ -260,7 +266,7 @@ But : remplacer l'outillage à base d'expressions régulières par du sémantiqu
 
 | Histoire | Intérêt |
 |---|---|
-| 4.5 L'atelier consomme le même serveur que VS Code, sans double implémentation | une seule source de vérité pour l'outillage |
+| 4.5 L'atelier consomme le même serveur que VS Code, sans double implémentation (socle livré en 0.41.0 ; reste la bascule de `code.js` du regex vers `/api/langage`) | une seule source de vérité pour l'outillage |
 
 ### Épopée 5 — Automatisation de bout en bout (pilotage headless)
 

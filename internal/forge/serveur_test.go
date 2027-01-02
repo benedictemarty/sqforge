@@ -161,6 +161,14 @@ func TestDemandesTordues(t *testing.T) {
 	s.attend(400, "POST", "/api/projets/E/verifier", `{"fichier":"../x.asm","texte":""}`)
 }
 
+func TestLangageRoute(t *testing.T) {
+	s := serveurT(t)
+	// un message LSP brut en corps ; la réponse revient encadrée (Content-Length), avec les capacités.
+	o := s.attend(200, "POST", "/api/langage", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`)
+	vrai(t, "réponse encadrée", strings.Contains(o, "Content-Length:"))
+	vrai(t, "capacités", strings.Contains(o, "renameProvider") && strings.Contains(o, "completionProvider"))
+}
+
 func TestEssaiSprites(t *testing.T) {
 	s := serveurT(t)
 	vrai(t, "durées", strings.Contains(s.attend(200, "POST", "/api/sprites", "sprite a 2 1\n11\n"), "a : 1 tracés"))

@@ -31,6 +31,7 @@ type Atelier struct {
 	dossier            string
 	hotes              map[string]bool
 	construit, essayer sync.Mutex // une construction et un essai à la fois
+	langage            *Langage   // serveur de langage embarqué (propositions, survol, fautes, définition, usages, renommage)
 }
 
 const (
@@ -69,7 +70,7 @@ func NouvelAtelier(dossier string, port int) (*Atelier, error) {
 	if err != nil {
 		return nil, faute("dossier des projets : %v ; en choisir un autre avec -d", err)
 	}
-	return &Atelier{dossier: d, hotes: map[string]bool{fmt.Sprintf("127.0.0.1:%d", port): true, fmt.Sprintf("localhost:%d", port): true}}, nil
+	return &Atelier{dossier: d, hotes: map[string]bool{fmt.Sprintf("127.0.0.1:%d", port): true, fmt.Sprintf("localhost:%d", port): true}, langage: NouveauLangage()}, nil
 }
 
 func (s *Atelier) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -268,6 +269,8 @@ func (s *Atelier) api(w http.ResponseWriter, methode string, mots []string, corp
 				return err
 			}
 			return repond(w, 201, map[string]string{"nom": nom})
+		case "POST langage": // le serveur de langage embarqué : un message LSP (JSON-RPC) -> les messages sortants
+			return envoie(w, s.langage.Traite(corps), "application/json-rpc; charset=utf-8")
 		case "POST sprites": // essai d'un dessin : durées annoncées
 			m, err := essaieSprites(string(corps))
 			if err != nil {

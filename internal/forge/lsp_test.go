@@ -297,6 +297,85 @@ func TestServeurLangageRenommage(t *testing.T) {
 	}
 }
 
+// lspOctets sérialise un message LSP pour le serveur embarqué.
+func lspOctets(t *testing.T, v any) []byte {
+	t.Helper()
+	o, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return o
+}
+
+// lspDeframe découpe les octets rendus par Langage.Traite (messages encadrés Content-Length) en objets.
+func lspDeframe(t *testing.T, o []byte) []map[string]any {
+	t.Helper()
+	s := string(o)
+	var out []map[string]any
+	for {
+		i := strings.Index(s, "\r\n\r\n")
+		if i < 0 {
+			break
+		}
+		n := 0
+		for _, l := range strings.Split(s[:i], "\r\n") {
+			if a, b, ok := strings.Cut(l, ":"); ok && strings.EqualFold(strings.TrimSpace(a), "Content-Length") {
+				n, _ = strconv.Atoi(strings.TrimSpace(b))
+			}
+		}
+		reste := s[i+4:]
+		if n <= 0 || len(reste) < n {
+			break
+		}
+		var v map[string]any
+		if err := json.Unmarshal([]byte(reste[:n]), &v); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, v)
+		s = reste[n:]
+	}
+	return out
+}
+
+func lspParmi(msgs []map[string]any, id int) map[string]any {
+	for _, m := range msgs {
+		if v, ok := m["id"].(float64); ok && int(v) == id {
+			return m
+		}
+	}
+	return nil
+}
+
+// TestLangageEmbarque vérifie le serveur de langage appelé en procédure (ce que l'atelier embarque) :
+// même protocole que sur stdio, réponses encadrées, propositions d'un projet.
+func TestLangageEmbarque(t *testing.T) {
+	uri := lspURI(t, "../../exemples/casse/src/main.bas")
+	l := NouveauLangage()
+
+	ini := lspParmi(lspDeframe(t, l.Traite(lspOctets(t, lspReq(1, "initialize", map[string]any{})))), 1)
+	if ini == nil {
+		t.Fatal("pas de réponse à initialize")
+	}
+	res, _ := ini["result"].(map[string]any)
+	caps, _ := res["capabilities"].(map[string]any)
+	if caps["renameProvider"] != true {
+		t.Errorf("capacités incomplètes du serveur embarqué : %v", caps)
+	}
+
+	l.Traite(lspOctets(t, lspNotif("textDocument/didOpen", lspDoc(uri, "#SPRITE balle,1,2\n"))))
+	comp := lspParmi(lspDeframe(t, l.Traite(lspOctets(t, lspReq(2, "textDocument/completion", lspPos(uri, 0, 3))))), 2)
+	if comp == nil {
+		t.Fatal("pas de réponse à completion")
+	}
+	etq := lspEtiquettes(comp)
+	if !slices.Contains(etq, "#SPRITE") {
+		t.Errorf("#SPRITE pas proposé par le serveur embarqué : %v", etq)
+	}
+	if !slices.Contains(etq, "balle") {
+		t.Errorf("la ressource « balle » pas proposée par le serveur embarqué : %v", etq)
+	}
+}
+
 func TestServeurLangageFautes(t *testing.T) {
 	d, err := filepath.Abs("../../exemples/casse")
 	if err != nil {
