@@ -1,5 +1,6 @@
 ; SPDX-License-Identifier: EUPL-1.2
-; Perspective pour les jeux 3D. À inclure APRÈS "math.inc" (utilise mul16s). INCLUDE "view.inc".
+; Perspective et rotation pour les jeux 3D. À inclure APRÈS "math.inc" ET "trig.inc" (rotation utilise
+; mul16s, sin8 et cos8 ; vp_k/persp1 n'ont besoin que de math.inc). INCLUDE "view.inc".
 ; vp_k  : D = profondeur (>= 256) -> prépare le facteur de perspective (1/profondeur en 8 bits + décalage).
 ; persp1: D = coordonnée vue signée -> D = OFFSET écran signé = (256 * v) / profondeur.
 ;         L'appelant centre ensuite (x = 128 + offset, y = horizon - offset) : la vue 3D et le HUD
@@ -39,6 +40,102 @@ psr_l   asr m_r                 ; décalage arithmétique du résultat 32 bits, 
         bne psr_l
         ldd m_r+2               ; offset dans les 16 bits de poids faible
         rts
+
+; rotation : tourne le point (x,y) de l'angle A (256 pas par tour), dans le plan de la vue.
+;   x' = x·cos − y·sin, y' = x·sin + y·cos, en Q15, ARRONDI au plus proche (on ajoute le demi avant
+;   le décalage de 15, pas de troncature — corrige le biais que l'offset de persp1 montre). Résultat
+;   dans rot_x et rot_y (mots 16 bits signés). A = angle ; X -> x puis y (deux mots signés, gros-boutien).
+;   Nécessite "math.inc" ET "trig.inc". Modifie A, B, D, CC et le bloc de math ; X et U gardés.
+rotation PSHS A,B,X,U
+        TFR X,U                 ; U -> x, y
+        PSHS A                  ; garder l'angle (cos8 l'écrase)
+        JSR cos8                ; D = cos(angle) en Q15
+        STD rot_cs
+        PULS A
+        JSR sin8                ; D = sin(angle) en Q15
+        STD rot_sn
+        LDD ,U                  ; x' = x·cos − y·sin
+        STD m_a
+        LDD rot_cs
+        STD m_b
+        JSR mul16s
+        LBSR rot_cop             ; rot_t = x·cos
+        LDD 2,U
+        STD m_a
+        LDD rot_sn
+        STD m_b
+        JSR mul16s
+        LBSR rot_moins           ; rot_t -= y·sin
+        LBSR rot_arr             ; D = arrondi(rot_t / 2^15)
+        STD rot_x
+        LDD ,U                  ; y' = x·sin + y·cos
+        STD m_a
+        LDD rot_sn
+        STD m_b
+        JSR mul16s
+        LBSR rot_cop             ; rot_t = x·sin
+        LDD 2,U
+        STD m_a
+        LDD rot_cs
+        STD m_b
+        JSR mul16s
+        LBSR rot_plus            ; rot_t += y·cos
+        LBSR rot_arr
+        STD rot_y
+        PULS A,B,X,U,PC
+
+rot_cop LDD m_r                 ; rot_t = m_r (32 bits)
+        STD rot_t
+        LDD m_r+2
+        STD rot_t+2
+        RTS
+rot_moins LDA rot_t+3           ; rot_t -= m_r (32 bits)
+        SUBA m_r+3
+        STA rot_t+3
+        LDA rot_t+2
+        SBCA m_r+2
+        STA rot_t+2
+        LDA rot_t+1
+        SBCA m_r+1
+        STA rot_t+1
+        LDA rot_t
+        SBCA m_r
+        STA rot_t
+        RTS
+rot_plus LDA rot_t+3            ; rot_t += m_r (32 bits)
+        ADDA m_r+3
+        STA rot_t+3
+        LDA rot_t+2
+        ADCA m_r+2
+        STA rot_t+2
+        LDA rot_t+1
+        ADCA m_r+1
+        STA rot_t+1
+        LDA rot_t
+        ADCA m_r
+        STA rot_t
+        RTS
+rot_arr LDA rot_t+2             ; + 0x4000 (demi), puis << 1, puis mot de poids fort : (rot_t + 2^14) >> 15
+        ADDA #$40
+        STA rot_t+2
+        LDA rot_t+1
+        ADCA #0
+        STA rot_t+1
+        LDA rot_t
+        ADCA #0
+        STA rot_t
+        ASL rot_t+3
+        ROL rot_t+2
+        ROL rot_t+1
+        ROL rot_t
+        LDD rot_t
+        RTS
+
+rot_cs  RMB 2
+rot_sn  RMB 2
+rot_t   RMB 4
+rot_x   RMB 2
+rot_y   RMB 2
 
 rcp8
         FCB $FF,$FF,$FE,$FD,$FC,$FB,$FA,$F9

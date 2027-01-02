@@ -93,6 +93,58 @@ func TestCalculDiv(t *testing.T) {
 	}
 }
 
+// rotationRef reproduit rotation (view.inc) : x' = x·cos − y·sin, y' = x·sin + y·cos (Q15, arrondi au plus proche).
+func rotationRef(angle int, x, y int16) (int16, int16) {
+	cs := int(int16(q15((angle + 64) & 255))) // cos(angle) = sin(angle+64)
+	sn := int(int16(q15(angle & 255)))
+	arr := func(v int) int16 { return int16((v + 0x4000) >> 15) }
+	return arr(int(x)*cs - int(y)*sn), arr(int(x)*sn + int(y)*cs)
+}
+
+func TestRotation(t *testing.T) {
+	cas := []struct {
+		a    int
+		x, y int16
+	}{
+		{0, 100, 0}, {64, 100, 0}, {128, 100, 0}, {192, 100, 0},
+		{32, 100, 50}, {32, -100, 50}, {200, 300, -200}, {96, -150, -150},
+		{255, 120, 80}, {45, 200, 0},
+	}
+	var prog strings.Builder
+	prog.WriteString("        INCLUDE \"depart.inc\"\ndebut\n")
+	var voulus []int
+	ordres := []string{"300"}
+	for k, c := range cas {
+		buf := 0xC600 + 4*k
+		fmt.Fprintf(&prog,
+			"        LDD #$%04X\n        STD pt%d\n        LDD #$%04X\n        STD pt%d+2\n        LDA #%d\n        LDX #pt%d\n        JSR rotation\n        LDD rot_x\n        STD $%04X\n        LDD rot_y\n        STD $%04X\n",
+			uint16(c.x), k, uint16(c.y), k, c.a, k, buf, buf+2)
+		rx, ry := rotationRef(c.a, c.x, c.y)
+		voulus = append(voulus, int(byte(uint16(rx)>>8)), int(byte(uint16(rx))), int(byte(uint16(ry)>>8)), int(byte(uint16(ry))))
+		ordres = append(ordres, fmt.Sprintf("m:%X", buf), fmt.Sprintf("m:%X", buf+1), fmt.Sprintf("m:%X", buf+2), fmt.Sprintf("m:%X", buf+3))
+	}
+	prog.WriteString("spin    BRA spin\n")
+	for k := range cas {
+		fmt.Fprintf(&prog, "pt%d     RMB 4\n", k)
+	}
+	prog.WriteString("        INCLUDE \"math.inc\"\n        INCLUDE \"trig.inc\"\n        INCLUDE \"view.inc\"\n")
+
+	p := avecSource(t, "asm", prog.String())
+	lus := cartoucheT(t, p, ordres...)
+	if len(lus) != len(voulus) {
+		t.Fatalf("lu %d octets, voulu %d", len(lus), len(voulus))
+	}
+	for k, c := range cas {
+		rx, ry := rotationRef(c.a, c.x, c.y)
+		if lus[4*k] != voulus[4*k] || lus[4*k+1] != voulus[4*k+1] {
+			t.Errorf("rotation(a=%d, %d,%d) x' : lu %02X%02X, voulu %04X", c.a, c.x, c.y, lus[4*k], lus[4*k+1], uint16(rx))
+		}
+		if lus[4*k+2] != voulus[4*k+2] || lus[4*k+3] != voulus[4*k+3] {
+			t.Errorf("rotation(a=%d, %d,%d) y' : lu %02X%02X, voulu %04X", c.a, c.x, c.y, lus[4*k+2], lus[4*k+3], uint16(ry))
+		}
+	}
+}
+
 func TestView(t *testing.T) {
 	cas := []struct {
 		v int16
@@ -110,7 +162,7 @@ func TestView(t *testing.T) {
 		voulus = append(voulus, int(byte(at>>8)), int(byte(at)))
 		ordres = append(ordres, fmt.Sprintf("m:%X", buf), fmt.Sprintf("m:%X", buf+1))
 	}
-	prog.WriteString("spin    BRA spin\n        INCLUDE \"math.inc\"\n        INCLUDE \"view.inc\"\n")
+	prog.WriteString("spin    BRA spin\n        INCLUDE \"math.inc\"\n        INCLUDE \"trig.inc\"\n        INCLUDE \"view.inc\"\n")
 
 	p := avecSource(t, "asm", prog.String())
 	lus := cartoucheT(t, p, ordres...)
