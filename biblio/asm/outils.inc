@@ -193,7 +193,44 @@ son     STA AYREG
         STB AYVAL
         RTS
 
+; --- msg_lance : X -> texte (terminé par 0), A = durée en tours ; remplace le message en cours ---
+msg_lance STX msg
+        STA msgt
+        RTS
+; --- msg_trame : une fois par tour, APRÈS le tracé. Réécrit le message (les traits le traversent),
+;     et l'efface (couleur msg_fond) quand il change ou se termine. Place : msg_x, msg_y ; couleur msg_teinte ---
+msg_trame LDX msg
+        TST msgt
+        BEQ mt_vide
+        DEC msgt
+        BRA mt_voulu
+mt_vide LDX #0
+mt_voulu CMPX vu_msg               ; le message voulu a-t-il changé ?
+        BEQ mt_ecrire
+        PSHS X
+        LDX vu_msg
+        BEQ mt_neuf
+        LDA msg_fond               ; efface l'ancien dans la couleur du fond
+        BSR mt_pose
+mt_neuf PULS X
+        STX vu_msg
+mt_ecrire CMPX #0
+        BEQ mt_rien
+        LDA msg_teinte
+mt_pose STA couleur
+        LDA msg_x
+        LDB msg_y
+        JMP ecris
+mt_rien RTS
+
 couleur RMB 1
 compteur RMB 1
 periode RMB 2
+msg     RMB 2                           ; message temporaire : texte voulu, texte affiché, tours restants
+vu_msg  RMB 2
+msgt    RMB 1
+msg_x   RMB 1                           ; place et couleurs, réglées par le programme
+msg_y   RMB 1
+msg_teinte RMB 1
+msg_fond RMB 1
 fin

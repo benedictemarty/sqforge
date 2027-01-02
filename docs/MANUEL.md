@@ -299,6 +299,10 @@ Usage simple : `o3_matrice` (ou `o3_matrice3`), puis `o3_dessine`. Projection : 
 
 Dès qu'un projet a un `.fil`, la forge définit elle-même `O3_POINTS` (le plus gros objet) et réserve `o3_prod` : ne pas les redéfinir. Réserver le tampon `o3_sortie` (4 octets par point) **après** `INCLUDE "dessins.inc"`, pour que `O3_POINTS` soit déjà connu (`RMB 4*O3_POINTS`).
 
+### Un message passager sur une scène animée
+
+Dans une scène vectorielle, les traits passent sur le texte : un message doit être réécrit à chaque tour. `outils.inc` offre pour cela deux routines. `msg_lance` (X → texte terminé par 0, `A` = durée en tours) pose un message qui remplace le précédent. `msg_trame`, appelée une fois par tour **après** le tracé, réécrit le texte dans la couleur `msg_teinte`, et l'efface dans la couleur du fond `msg_fond` quand il change ou que sa durée est écoulée. La place est réglée par `msg_x`, `msg_y`. Les textes, leur place et leur durée restent au programme.
+
 ## Fichiers de la disquette
 
 Un programme peut relire et garder des données sur sa disquette : scores, réglages, niveaux trop gros pour la mémoire. Chaque fichier est décrit dans `dessins/`, en `.dat` (« Données » dans l'atelier) :
