@@ -14,6 +14,7 @@
 ;  dl_slot    : A = numéro de slot (croissant). Un slot = un objet fixe d'une trame à l'autre.
 ;  dl_line    : ajoute le segment courant au slot (voir ci-dessus).
 ;  dl_recopie : reprend tel quel le slot de la trame précédente (décor immobile, pas de scintillement).
+;  dl_decale  : reprend le slot précédent en le déplaçant (A = dx, B = dy signés) sans recalcul (objet qui glisse).
 ;  dl_flush   : efface (re-trace en noir) les seuls slots modifiés, re-trace toute la liste, échange les deux listes.
 ; Boucle par trame : dl_begin ; pour chaque objet : dl_slot n ; (dl_line... ou dl_recopie) ; puis dl_flush.
 ;
@@ -241,6 +242,53 @@ dlr_l   CMPY gf_off
 dlr_e   STU gf_new
         PULS A,B,X,Y,U,PC
 
+; dl_decale : A = dx signé, B = dy signé. Comme dl_recopie, mais DÉPLACE le slot : chaque enregistrement
+;   de l'ancienne liste est recopié avec x0+dx, y0+dy ; commande, |Δx|, |Δy| inchangés (aucun recalcul
+;   d'octant ni d'écarts). Pour un objet qui glisse sans tourner, entier à l'écran aux deux trames (sinon
+;   x0/y0 reboucle, ou une coupe reste figée). NE marque PAS le slot « inchangé » : il a bougé, donc
+;   dl_flush l'efface (gf_diff conclut ; si dx=dy=0 il le trouve identique). Un enregistrement qui ne tient
+;   plus est abandonné et gf_over passe à 1.
+dl_decale PSHS A,B,X,Y,U
+        STA gf_dx
+        STB gf_dy
+        LDB gf_ns
+        ASLB
+        LDX gf_ooff
+        ABX                     ; &ooff[gf_ns]
+        LDD ,X
+        ADDD gf_oseg
+        TFR D,Y                 ; source début
+        LDD 2,X
+        ADDD gf_oseg
+        STD gf_off              ; source fin
+        LDU gf_new
+dld_l   CMPY gf_off
+        BHS dld_e
+        TFR U,D                 ; reste-t-il la place d'un enregistrement ?
+        SUBD gf_nseg
+        CMPD #GFX_BUF-GFX_REC
+        BLS dld_w
+        LDA #1                  ; débordement
+        STA gf_over
+        BRA dld_e
+dld_w   LDA ,Y+                 ; couleur (inchangée)
+        STA ,U+
+        LDA ,Y+                 ; x0 + dx
+        ADDA gf_dx
+        STA ,U+
+        LDA ,Y+                 ; y0 + dy
+        ADDA gf_dy
+        STA ,U+
+        LDA ,Y+                 ; commande (octant) inchangée
+        STA ,U+
+        LDA ,Y+                 ; |Δx| inchangé
+        STA ,U+
+        LDA ,Y+                 ; |Δy| inchangé
+        STA ,U+
+        BRA dld_l
+dld_e   STU gf_new
+        PULS A,B,X,Y,U,PC
+
 ; La trame se termine en DEUX temps, pour que la comparaison (longue sur un gros décor) se fasse hors
 ; de la fenêtre d'effacement/re-tracé — sinon un mobile reste éteint pendant que le faisceau passe, et
 ; scintille une image sur deux :
@@ -418,6 +466,8 @@ gf_ons  RMB 1
 gf_max  RMB 1
 gf_tgt  RMB 1
 gf_s    RMB 1
+gf_dx   RMB 1
+gf_dy   RMB 1
 gf_chg  RMB GFX_SLOTS
 gf_rec  RMB GFX_SLOTS
 gf_new  RMB 2

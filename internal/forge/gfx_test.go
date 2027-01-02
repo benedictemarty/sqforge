@@ -234,3 +234,53 @@ seg     FCB 60,60,100,80
 		t.Errorf("gf_over après trame normale : %d, attendu 0", lus[1])
 	}
 }
+
+// TestGfxDecale vérifie dl_decale : un objet de deux segments tracé en trame 1, puis déplacé de
+// (+30, -40) en trame 2 sans recalcul. La nouvelle position est tracée, l'ancienne effacée.
+func TestGfxDecale(t *testing.T) {
+	const src = `        INCLUDE "depart.inc"
+debut   JSR gfx_lists
+        JSR prepare
+        ; --- trame 1 : objet (slot 0) à sa place d'origine ---
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        LDA #BLANC
+        LDX #s1
+        JSR dl_line
+        LDA #BLANC
+        LDX #s2
+        JSR dl_line
+        JSR dl_flush
+        ; --- trame 2 : même slot déplacé de (+30, -40) ---
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        LDA #30
+        LDB #-40
+        JSR dl_decale
+        JSR dl_flush
+spin    BRA spin
+s1      FCB 60,150,100,150
+s2      FCB 100,150,100,170
+        INCLUDE "gfx.inc"
+        INCLUDE "outils.inc"
+`
+	p := avecSource(t, "asm", src)
+	e := ecranT(t, p, "400")
+	if len(e) != 256 {
+		t.Fatalf("écran de %d lignes", len(e))
+	}
+	pix := func(x, y int) byte { return e[255-y][x] }
+	att := func(nom string, x, y int, c byte) {
+		if g := pix(x, y); g != c {
+			t.Errorf("%s (%d,%d) : signe %q, %q attendu", nom, x, y, g, c)
+		}
+	}
+	// trame 1 : segment horizontal y=150 de x=60 à 100 ; segment vertical x=100 de y=150 à 170.
+	// trame 2 décalée (+30,-40) : horizontal y=110 de x=90 à 130 ; vertical x=130 de y=110 à 130.
+	att("décalé horizontal", 110, 110, '0') // milieu du segment déplacé : tracé
+	att("décalé vertical", 130, 120, '0')   // milieu du vertical déplacé : tracé
+	att("ancien horizontal", 80, 150, '7')  // ancienne position effacée
+	att("ancien vertical", 100, 160, '7')   // ancienne position effacée
+}
