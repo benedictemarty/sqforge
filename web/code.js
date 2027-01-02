@@ -92,7 +92,38 @@ const Code = (() => {
     return o;
   }
   const DE = { SPRITE: 'sprite', EFFACE: 'sprite', IMAGE: 'image', CARTE: 'carte', MUSIQUE: 'musique', BRUITAGE: 'bruitage', POSE: 'tuiles' };
-  function complete(c) {
+  /* complétion : le serveur de langage décide des candidats selon le contexte ; le client garde le rendu CodeMirror (position, snippets, tri). Repli local si le serveur ne répond pas. */
+  async function complete(c) {
+    const l = c.state.doc.lineAt(c.pos), avant = l.text.slice(0, c.pos - l.from), m = c.matchBefore(/#?[A-Za-z_]\w*\$?/);
+    if (!m && !c.explicit && !/#$/.test(avant)) return null;
+    const noeud = S.genre === 'c' ? CM.syntaxTree(c.state).resolveInner(c.pos, -1).name : '';
+    if (/Comment|String/.test(noeud) || (S.genre !== 'c' && (avant.match(/"/g) || []).length % 2) || (S.genre === 'asm' && /;/.test(avant))) return null;
+    if (S.genre === 'asm' && /^\w*$/.test(avant) && !c.explicit) return null;    /* première colonne : une étiquette se définit, ne se complète pas */
+    const from = m ? m.from : /#$/.test(avant) ? c.pos - 1 : c.pos;
+    const items = await demandeCompletion(c);
+    if (items) return { from, options: items.map(it => itemOption(it, c)).filter(Boolean), validFor: /^#?\w*\$?$/ };
+    return completeLocal(c);
+  }
+  async function demandeCompletion(c) {
+    if (!hote.lspDemande || !hote.lspURI(S.fichier)) return null;
+    const uri = hote.lspURI(S.fichier), L = c.state.doc.lineAt(c.pos);
+    try {
+      await hote.lsp('textDocument/didChange', { textDocument: { uri }, contentChanges: [{ text: c.state.doc.toString() }] });
+      const rep = await hote.lspDemande('textDocument/completion', { textDocument: { uri }, position: { line: L.number - 1, character: c.pos - L.from }, context: { triggerKind: c.explicit ? 1 : 2 } });
+      const r = rep && rep.result;
+      return r && Array.isArray(r.items) ? r.items : null;
+    } catch { return null; }
+  }
+  function itemOption(it, c) {                                      /* un item du serveur (data brut) → une proposition CodeMirror, par le rendu habituel */
+    const d = it.data || {}, suit = c.state.sliceDoc(c.pos, c.pos + 1);
+    if (d.k === 'motcle') return { label: d.n, type: 'keyword' };
+    if (d.k === 'local') return { label: d.n, type: /^fonction|^étiquette/.test(d.s) ? 'function' : 'variable', detail: it.detail || d.s, boost: 1 };
+    const mot = S.noms.get(d.n) || { n: d.n, s: d.s, a: d.a, g: d.g, f: d.f, l: d.l, d: d.d };
+    if (d.k === 'ressource') return propose(mot);
+    const apply = S.genre === 'c' ? suit !== '(' : S.genre === 'basic' ? !/^[ \w]/.test(suit) : false;
+    return propose(mot, apply);
+  }
+  function completeLocal(c) {
     const l = c.state.doc.lineAt(c.pos), avant = l.text.slice(0, c.pos - l.from), m = c.matchBefore(/#?[A-Za-z_]\w*\$?/);
     if (!m && !c.explicit && !/#$/.test(avant)) return null;
     const noeud = S.genre === 'c' ? CM.syntaxTree(c.state).resolveInner(c.pos, -1).name : '';

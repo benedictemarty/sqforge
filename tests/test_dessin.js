@@ -5,7 +5,7 @@ const P = (...l) => l.map(x => [...x]), T = p => p.map(x => x.join(''));
 test('.spr et .img : aller et retour', () => {
   const ex = path.join(__dirname, '../exemples');
   for (const e of fs.readdirSync(ex)) for (const f of fs.readdirSync(path.join(ex, e, 'dessins'))) {
-    if (f.endsWith('.dat')) continue;                             /* s'édite comme un texte */
+    if (f.endsWith('.dat') || f.endsWith('.fil')) continue;       /* texte : .dat libre, .fil modèle 3D compilé par la forge */
     const t = fs.readFileSync(path.join(ex, e, 'dessins', f), 'utf8');
     a.equal({ '.spr': x => D.ecritSprites(D.litSprites(x)), '.img': x => D.ecritImage(D.litImage(x)), '.til': x => D.ecritTuiles(D.litTuiles(x)), '.map': x => D.ecritCarte(D.litCarte(x)), '.mus': x => Son.ecritMusique(Son.litMusique(x)), '.son': x => Son.ecritEffets(Son.litEffets(x)) }[path.extname(f)](t), t);
   }
