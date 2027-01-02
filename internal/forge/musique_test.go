@@ -359,6 +359,48 @@ func TestSonTrame(t *testing.T) {
 	vrai(t, fmt.Sprint("l'interruption de trame avance le son sans appel à joue ", r), i >= 0)
 }
 
+// Le raccourci « fond calme » (8.12d) ne doit jamais sauter une mise à jour attendue : ni une coupure, ni la musique.
+func TestSonCalme(t *testing.T) {
+	t.Parallel()
+	t.Run("stop", func(t *testing.T) { // un fond d'un battement se stabilise (drapeau levé), puis son_stop doit bien couper la voie
+		t.Parallel()
+		p := avecSource(t, "asm", "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n"+
+			"        LDX #fondx\n        LDA #15\n        LDB #0\n        JSR son_fond\n"+
+			"        LDB #10\nc1      JSR trame\n        JSR joue\n        DECB\n        BNE c1\n"+ // dix battements : le fond se stabilise
+			"        LDB #0\n        JSR son_stop\n"+
+			"boucle  JSR trame\n        JSR joue\n        BRA boucle\n"+inclus("dessins", "sprites", "musique", "outils"), "x.son", "effet fondx\n0 15 31\n")
+		r := parOnze(cartoucheT(t, p, "1", "a:40"))
+		vu := false
+		for _, b := range r {
+			if b[8] == 15 {
+				vu = true
+			}
+		}
+		vrai(t, "le fond a bien joué", vu)
+		fin, muet := r[len(r)-5:], true
+		for _, b := range fin {
+			if b[8] != 0 {
+				muet = false
+			}
+		}
+		vrai(t, fmt.Sprint("son_stop coupe le fond malgré le drapeau calme ", fin), muet)
+	})
+	t.Run("musique", func(t *testing.T) { // la musique tourne par-dessus un fond d'un battement : le drapeau ne doit pas la figer
+		t.Parallel()
+		a := air(hasard(31))
+		p := avecSource(t, "asm", "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n"+
+			"        LDX #fondx\n        LDA #15\n        LDB #2\n        JSR son_fond\n"+ // fond sur la voie C
+			"        LDX #air\n        JSR musique\n"+
+			"boucle  JSR trame\n        JSR joue\n        BRA boucle\n"+inclus("dessins", "sprites", "musique", "outils"), "air.mus", a, "x.son", "effet fondx\n0 15 31\n")
+		r := parOnze(cartoucheT(t, p, "1", "a:300"))
+		vus := map[string]bool{}
+		for _, b := range r {
+			vus[fmt.Sprint(b[:4], b[8], b[9])] = true // voies A et B, pilotées par la musique
+		}
+		vrai(t, fmt.Sprint("la musique continue d'avancer par-dessus le fond (", len(vus), " états distincts)"), len(vus) >= 3)
+	})
+}
+
 // Le joueur laisse l'essentiel de l'image au jeu : trois voies, arpège et bruit.
 func TestCoutDuJoueur(t *testing.T) {
 	t.Parallel()

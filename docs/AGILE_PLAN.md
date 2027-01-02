@@ -238,6 +238,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 | 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
 | 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
 
+## Itération 45, version 0.46.0 : allègement du chemin du fond (8.12d)
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.12d `musique.inc` : drapeau `fo_calme` — `joue` sort sans rien réécrire quand seuls des fonds d'un battement (ou rien) jouent, relancé par tout événement (`musique`, `arrete`, `son_lance`, `son_stop`, `son_fond`, `son_fond_v` si le volume change). Gains REBELWING : combat 82 968 → 79 208, tranchée 78 095 → 75 336 cycles/tour. Contrainte documentée (une écriture AY à la main n'est plus recorrigée). Épopée 8.12 close | `TestSonCalme` (`stop`, `musique`) ; non-régression `TestSonFond`, `TestSonArrete`, `TestMusiqueAsmEtBasic`, `TestRegistres` |
+
 ## Itération 44, version 0.45.0 : avance sous l'interruption de trame (8.12c) + correctif arrete
 
 | Histoire | Vérifiée par |
@@ -339,7 +345,7 @@ Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 | 8.9 `object3d.inc` : rotation en espace modèle (produits des coordonnées distinctes par la matrice une fois, puis sommes par point) — à spécifier quand REBELWING aura éprouvé l'interface (première version dans son projet, pas encore stable, manque le découpage en profondeur) | REBELWING mesure 31 133 cycles pour le même TIE avec deux axes de rotation |
 | 8.10 `clip.inc` : sortie rapide pour un trait entièrement dedans ou entièrement d'un même côté dehors, valable pour toute fenêtre (sans `div32s`) | REBELWING : tri manuel (fenêtre 0..255 seulement) fait passer « découpage + liste » de 67 298 à 40 435 cycles / 94 segments |
 | 8.12 `musique.inc` : moteur de bruitages multi-voies à priorités (demande REBELWING) — **complet**. 8.12a son_lance/son_stop, priorités, mélangeur arbitré (0.43.0) ; 8.12b son_fond/son_fond_v, fond en boucle qui reprend après un bruitage (0.44.0) ; 8.12c son_trame, avance sous l'interruption de trame (0.45.0) + correctif arrete | livré, validé par REBELWING sur son jeu (effets, priorités, volume du fond, interruption, coûts mesurés) |
-| 8.12d (optionnel) `musique.inc` : alléger le chemin du fond, signalé par REBELWING (le fond tourne presque tout le temps : tranchée 75 027 → 78 095 cycles/tour avec le fond par le moteur). Pistes : mettre le volume à l'échelle seulement quand le pas ou le réglage change ; ne rien réécrire dans l'AY quand le battement est identique au précédent et que rien d'autre ne joue | à mesurer (non bloquant ; l'API ne change pas) |
+| 8.12d `musique.inc` : alléger le chemin du fond (drapeau `fo_calme`, `joue` saute les trames stables) — **livré 0.46.0**, gains mesurés par REBELWING (combat 82 968 → 79 208, tranchée 78 095 → 75 336) | livré ; l'API n'a pas changé |
 
 ### Divers
 

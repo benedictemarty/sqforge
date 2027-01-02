@@ -221,6 +221,8 @@ Le bruit (un seul générateur) et le mélangeur vont à la voie active la plus 
 
 **Avance automatique** : `son_trame` installe une routine qui, à chaque trame, appelle `joue` puis remet le circuit de son sur le registre 14 (celui que lit `touches` pour la manette). À appeler **après `prepare`**. Une fois en place : ne plus appeler `joue` soi-même, et laisser `cadence` à 1 (un battement par trame). Un programme qui a lui aussi besoin de l'interruption de trame ($EFFA) doit chaîner : garder l'ancien contenu du vecteur et l'appeler depuis sa propre routine.
 
+**Trames stables** : quand il ne reste que des fonds d'un seul battement (ou rien du tout), la sortie du circuit de son ne change plus ; `joue` le repère et **ne réécrit plus les registres** tant qu'un événement (musique, `son_lance`, `son_stop`, `son_fond`, `arrete`, changement de volume de fond) ne relance pas le calcul. Conséquence : un programme qui écrit lui-même dans les registres du son après coup n'est **pas** corrigé à la trame suivante ; pour reprendre la main sur une voie, passer par les entrées du joueur.
+
 ### L'éditeur de musique
 
 *Ajouter un fichier* `theme.mus`. L'écoute imite le circuit du Squale et suit les mêmes règles que le joueur de la machine : mêmes instruments, mêmes arpèges, mêmes coupures.

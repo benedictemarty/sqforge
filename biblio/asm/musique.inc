@@ -24,6 +24,7 @@ musique PSHS D,X
         LDA #1
         STA mus_t
         STA mus_a
+        CLR fo_calme
         PULS D,X,PC
 
 ; arrête la musique et tous les bruitages
@@ -41,6 +42,7 @@ arrete  PSHS D,X
         CLR ,X
         CLR 1,X
         CLR 2,X
+        CLR fo_calme
         JSR silence
         PULS D,X,PC
 
@@ -68,6 +70,7 @@ sl_ok   LDU #ov_reste
         STX ,U                  ; pointeur courant de la voie
         LDU #ov_reste
         STA B,U                 ; compteur en dernier : le bruitage devient actif
+        CLR fo_calme            ; un événement : « joue » doit recalculer
 sl_fin  PULS D,X,U,PC
 
 ; arrête le bruitage et le fond d'une voie : B = voie ; la musique la reprend (ou la voie se tait)
@@ -79,6 +82,7 @@ son_stop PSHS D,X
         LDX #br_ferme
         LDA #1
         STA B,X
+        CLR fo_calme            ; la voie doit être refermée : « joue » doit recalculer
         PULS D,X,PC
 
 ; installe un bruitage de fond en boucle sur une voie (priorité la plus basse) : X = .son, B = voie, A = volume (0 = muet, 15 = plein)
@@ -97,13 +101,17 @@ son_fond PSHS D,X,U
         LDU #fo_on
         LDA #1
         STA B,U                 ; actif en dernier
+        CLR fo_calme            ; un fond s'installe : « joue » doit recalculer
         PULS D,X,U,PC
 
 ; change le volume du fond d'une voie en marche : B = voie, A = volume
-son_fond_v PSHS X
+son_fond_v PSHS D,X
         LDX #fo_vol
+        CMPA B,X                ; volume inchangé : ne pas réveiller « joue »
+        BEQ sfv_fin
         STA B,X
-        PULS X,PC
+        CLR fo_calme
+sfv_fin PULS D,X,PC
 
 ; installe l'avance automatique sous l'interruption de trame de l'EF9365 ; à appeler APRÈS « prepare »
 ; une fois en place, « joue » est appelé à chaque trame : ne plus l'appeler soi-même, et laisser « cadence » à 1
@@ -141,7 +149,9 @@ jou_1   LDA mus_c
         BRA jou_1
 jou_2   PULS D,X,Y,U,PC
 
-jou_t   LDA mus_a
+jou_t   TST fo_calme            ; rien n'a bougé depuis la dernière trame : l'AY garde ses valeurs, on sort tout de suite
+        LBNE jou_r
+        LDA mus_a
         ORA ov_reste
         ORA ov_reste+1
         ORA ov_reste+2
@@ -151,12 +161,16 @@ jou_t   LDA mus_a
         ORA fo_on
         ORA fo_on+1
         ORA fo_on+2
-        LBEQ jou_r
+        BNE jou_act
+        INC fo_calme            ; rien d'actif : calme jusqu'au prochain événement
+        RTS
+jou_act CLR fo_dyn              ; on devient calme à la fin si rien de dynamique n'a joué (que des fonds d'un battement, ou rien)
         LDA #$38                ; trois voies, sans bruit
         STA mus_m
         CLR sb_seen
         LDA mus_a
         BEQ jou_b
+        INC fo_dyn              ; la musique change à chaque battement
         DEC mus_t
         BNE jou_v
         LDA mus_e
@@ -178,6 +192,7 @@ sb_l    LDX #ov_reste
         LDA mus_n
         LDA A,X
         LBEQ sb_fond            ; pas de bruitage ponctuel : essayer le fond
+        INC fo_dyn              ; un bruitage ponctuel avance : dynamique
         LDU #ov_ptr             ; U -> pointeur courant de la voie (un mot par voie)
         LDB mus_n
         ASLB
@@ -216,14 +231,19 @@ sb_fond LDX #fo_on              ; un fond en boucle sur la voie ?
         LDX #fo_reste
         LDB mus_n
         LDA B,X
-        BNE sb_f2               ; battements restants dans le cycle
-        LDX #fo_base            ; cycle fini : reboucler depuis le début
+        BEQ sb_frel             ; cycle fini : recharger depuis le début
+        INC fo_dyn              ; au milieu d'un fond de plusieurs battements : dynamique
+        BRA sb_f2
+sb_frel LDX #fo_base            ; reboucler depuis le début
         LDB mus_n
         ASLB
         LDX B,X
         LDA ,X+                 ; longueur
         STX ,U                  ; pointeur = base + 1
-        LDX #fo_reste
+        CMPA #1
+        BEQ sb_fst              ; un seul battement : valeurs constantes, reste calme
+        INC fo_dyn
+sb_fst  LDX #fo_reste
         LDB mus_n
         STA B,X                 ; battements = longueur
 sb_f2   LDX ,U
@@ -271,6 +291,7 @@ sb_ferme LDX #br_ferme
         LDA B,X
         BEQ sb_next
         CLR B,X
+        INC fo_dyn              ; une voie qu'on referme change la sortie : dynamique ce battement
         LDA mus_a               ; la musique reprend la voie ; sinon on la coupe
         BNE sb_next
         LDA mus_n
@@ -283,7 +304,10 @@ sb_next INC mus_n
         LBNE sb_l
 jou_m   LDA #7
         LDB mus_m
-        JMP son
+        JSR son
+        TST fo_dyn              ; rien de dynamique ce battement : l'AY est stable, on pourra sauter les suivants
+        BNE jou_r
+        INC fo_calme
 jou_r   RTS
 
 ; écrit les registres de la voie mus_n pour un battement de bruitage : mus_q = volume (4 bits hauts) et période (12 bits), B = bruit
@@ -483,6 +507,8 @@ ov_reste FCB 0,0,0              ; bruitage ponctuel par voie : battements restan
 ov_prio FCB 0,0,0              ; priorité du bruitage de la voie
 br_ferme FCB 0,0,0             ; voie dont le bruitage vient de finir (à couper une fois)
 fo_on   FCB 0,0,0              ; fond en boucle installé sur la voie (0 = aucun)
+fo_calme FCB 0                  ; la sortie de l'AY est stable : « joue » peut sauter le battement (levé par tout événement)
+fo_dyn  RMB 1                   ; un battement a joué quelque chose de changeant (musique, bruitage, fond de plusieurs battements)
 ov_ptr  RMB 6                   ; pointeur courant dans le .son, un mot par voie
 fo_base RMB 6                   ; début du .son du fond, un mot par voie (pour reboucler)
 fo_ptr  RMB 6                   ; pointeur courant du fond, un mot par voie
