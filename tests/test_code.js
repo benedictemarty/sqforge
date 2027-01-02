@@ -36,6 +36,8 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     await va('        parti'); await p.keyboard.press('F12'); /* F12 consulte le serveur de langage : navigation asynchrone */
     await p.waitForFunction(n => Code.etat.vue.state.doc.lineAt(Code.etat.vue.state.selection.main.head).number === n, bon.split('\n').findIndex(x => x.startsWith('static void partie')) + 1);
     await p.fill('#c-cherche', 'genre_en'); await p.press('#c-cherche', 'Enter'); await p.waitForSelector('#c-resultats button'); await p.click('#c-resultats button'); a.match(bon.split('\n')[await ligne() - 1], /genre_en/);
+    await va('void partie'); await p.keyboard.press('Shift+F12'); await p.waitForSelector('#c-resultats button'); /* usages via le serveur de langage */
+    a.ok(await p.locator('#c-resultats button').count() >= 1); await p.click('#c-resultats button'); a.match(bon.split('\n')[await ligne() - 1], /partie/);
     await p.selectOption('#c-plan', { index: 4 }); a.ok(await ligne() > 1);
     await va('    prepare();'); await p.keyboard.press('Control+/'); a.ok((await texte()).includes('    // prepare();')); await p.keyboard.press('Control+/');
     const bulle = async (motif, vu) => { await va(motif); await p.waitForTimeout(150); const r = await p.evaluate(m => { const v = Code.etat.vue, i = v.state.doc.toString().indexOf(m) + m.length - 2, c = v.coordsAtPos(i); return [c.left, c.top + 8]; }, motif); await p.mouse.move(5, 5); await p.waitForTimeout(100); await p.mouse.move(...r, { steps: 3 }); await p.waitForFunction(x => [...document.querySelectorAll('.bulle')].some(b => b.textContent.includes(x)), vu); };

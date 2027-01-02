@@ -188,6 +188,40 @@ const Code = (() => {
     if (!n) l.textContent = `« ${q} » : rien dans src/`; else if (n > 200) l.append(`et ${n - 200} autres`);
   }
   async function recharge() { S.autres = await hote.textes(); }
+  /* usages (Maj-F12) : les emplois du symbole au curseur, demandés au serveur de langage (mot entier, sémantique) */
+  async function usages(vue) {
+    const tete = vue.state.selection.main.head, m = motA(vue.state, tete);
+    if (!m) return true;
+    const lieux = await demandeUsages(vue, tete);
+    if (lieux) { await montreUsages(m.mot, lieux); return true; }   /* le serveur tranche ; sinon repli : recherche textuelle */
+    $('c-cherche').value = m.mot; await partout();
+    return true;
+  }
+  async function demandeUsages(vue, tete) {
+    if (!hote.lspDemande || !hote.lspURI(S.fichier)) return null;
+    const uri = hote.lspURI(S.fichier), L = vue.state.doc.lineAt(tete);
+    try {
+      await hote.lsp('textDocument/didChange', { textDocument: { uri }, contentChanges: [{ text: vue.state.doc.toString() }] });
+      const rep = await hote.lspDemande('textDocument/references', { textDocument: { uri }, position: { line: L.number - 1, character: tete - L.from }, context: { includeDeclaration: true } });
+      return rep && Array.isArray(rep.result) ? rep.result : null;
+    } catch { return null; }
+  }
+  async function montreUsages(mot, lieux) {
+    const l = $('c-resultats'); l.replaceChildren(); l.hidden = false;
+    await recharge();
+    const t = { ...S.autres, [S.fichier]: S.vue.state.doc.toString() };
+    let n = 0;
+    for (const lieu of lieux) {
+      const f = hote.lspFichier(lieu.uri);
+      if (!f || ++n > 200) continue;
+      const k = lieu.range.start.line, texte = (t[f] || '').split('\n')[k] || '';
+      const b = document.createElement('button');
+      b.textContent = `${f.replace('src/', '')}:${k + 1}  ${texte.trim().slice(0, 120)}`;
+      b.onclick = hote.surete(async () => { if (f !== S.fichier) await hote.ouvre(f); va(k + 1); });
+      l.append(b);
+    }
+    if (!n) l.textContent = `« ${mot} » : aucun usage`; else if (lieux.length > 200) l.append(`et ${lieux.length - 200} autres`);
+  }
 
   /* ---------- éditeur ---------- */
   function tabulation(v) {                                        /* assembleur et BASIC : jusqu'à la colonne suivante ; le BASIC ne veut pas de tabulation */
@@ -210,7 +244,7 @@ const Code = (() => {
     const faux = f => v => { f(v).catch(e => hote.journal(e.message, true)); return true; };
     return [
       CM.EditorState.phrases.of(PHRASES), CM.EditorState.tabSize.of(8), CM.indentUnit.of(S.genre === 'asm' ? '        ' : '    '), CM.EditorState.allowMultipleSelections.of(true),
-      CM.keymap.of([{ key: 'Tab', run: tabulation, shift: CM.indentLess }, { key: 'F12', run: faux(definition) }, { key: 'F9', run: v => bascule(v, v.state.selection.main.head) }, { key: 'Ctrl-Space', run: CM.startCompletion },
+      CM.keymap.of([{ key: 'Tab', run: tabulation, shift: CM.indentLess }, { key: 'F12', run: faux(definition) }, { key: 'Shift-F12', run: faux(usages) }, { key: 'F9', run: v => bascule(v, v.state.selection.main.head) }, { key: 'Ctrl-Space', run: CM.startCompletion },
         ...CM.closeBracketsKeymap, ...CM.completionKeymap, { key: 'Enter', run: entree }, ...CM.defaultKeymap.filter(k => k.key !== 'Mod-Enter'), ...CM.searchKeymap, ...CM.historyKeymap, ...CM.foldKeymap, ...CM.lintKeymap]),
       CM.lineNumbers(), CM.highlightActiveLineGutter(), CM.highlightActiveLine(), CM.highlightSpecialChars(), CM.history(), CM.foldGutter(), CM.drawSelection(), CM.dropCursor(), CM.indentOnInput(), CM.bracketMatching(), CM.closeBrackets(),
       CM.rectangularSelection(), CM.crosshairCursor(), CM.highlightSelectionMatches(), CM.search({ top: true }), CM.syntaxHighlighting(COULEURS), THEME, langue(),

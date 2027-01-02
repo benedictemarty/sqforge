@@ -91,6 +91,7 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 | Ctrl+Espace, ou en tapant | propositions : bibliothèque, dessins, musiques, mots du langage, noms du projet ; Entrée ou Tab accepte |
 | souris sur un nom | explication ; sur un nombre, ses trois écritures |
 | F12, ou Ctrl+clic | définition ; sur un dessin ou un air, ouvre son éditeur ; en BASIC, sur un numéro, va à la ligne |
+| Maj+F12 | usages : les emplois du symbole au curseur (mot entier), listés dans les résultats |
 | Ctrl+F ; « Dans tout le projet » | chercher et remplacer ; chercher dans tous les sources |
 | Ctrl+/ | mettre en commentaire |
 | Alt+glisser ; Ctrl+D | sélection en colonne ; choisir aussi le mot suivant identique, pour écrire aux deux endroits |
