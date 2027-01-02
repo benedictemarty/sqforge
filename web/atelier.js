@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: EUPL-1.2 */
 'use strict';
 const $ = id => document.getElementById(id);
-const E = { projet: '', fichier: '', neuf: false, couleurs: [], emulateur: false, mode: '', lu: '', sprites: null, image: null, til: null, carte: null, jeux: {}, signe: '.', n: 0, outil: 'crayon', c: '0', passe: [], futur: [] };
+const E = { projet: '', fichier: '', dossier: '', neuf: false, couleurs: [], emulateur: false, mode: '', lu: '', sprites: null, image: null, til: null, carte: null, jeux: {}, signe: '.', n: 0, outil: 'crayon', c: '0', passe: [], futur: [] };
 
 function journal(t, faute = false) { $('journal').textContent = t; $('journal').classList.toggle('faute', faute); }
 async function api(chemin, options = {}) {
@@ -12,6 +12,32 @@ async function api(chemin, options = {}) {
 }
 const url = f => `projets/${E.projet}/fichiers/${f}`;
 const surete = f => async (...a) => { try { await f(...a); } catch (e) { journal(e.message, true); } };
+
+/* ---------- client du serveur de langage embarqué (POST /api/langage) ---------- */
+/* Les fichiers sont désignés par une URI file:// bâtie sur le dossier des projets (connu par /api/etat),
+   comme le serveur les attend ; chemins POSIX. */
+let lspId = 0;
+const racineLSP = () => E.dossier.replace(/\\/g, '/') + '/' + E.projet + '/';
+const lspURI = f => 'file://' + encodeURI(racineLSP() + f);
+function lspFichier(u) { const p = decodeURI(u).replace(/^file:\/\//, ''), b = racineLSP(); return p.startsWith(b) ? p.slice(b.length) : null; }
+function deframeLSP(t) {
+  const out = [];
+  for (let i = 0; i < t.length;) {
+    const j = t.indexOf('\r\n\r\n', i); if (j < 0) break;
+    const m = /Content-Length:\s*(\d+)/i.exec(t.slice(i, j)); if (!m) break;
+    const debut = j + 4, n = +m[1];
+    try { out.push(JSON.parse(t.slice(debut, debut + n))); } catch { /* cadre partiel : ignoré */ }
+    i = debut + n;
+  }
+  return out;
+}
+async function lsp(methode, params, demande) {              /* demande : attend une réponse à son id */
+  const msg = { jsonrpc: '2.0', method: methode, params };
+  if (demande) msg.id = ++lspId;
+  const r = await fetch('/api/langage', { method: 'POST', body: JSON.stringify(msg) });
+  if (!demande) return null;
+  return deframeLSP(await r.text()).find(m => m.id === msg.id) || null;
+}
 function marque(v) { E.neuf = v; $('enregistrer').textContent = v ? 'Enregistrer •' : 'Enregistrer'; Onglets.neuf(v); }
 
 /* le panneau machine se replie quand la machine est éteinte, et sa largeur se règle au séparateur */
@@ -457,14 +483,15 @@ function branche() {
   $('coupe3').addEventListener('keydown', e => { const d = { ArrowLeft: 24, ArrowRight: -24 }[e.key]; if (d) { e.preventDefault(); largeurMachine($('machine').getBoundingClientRect().width + d); } });
 }
 Code.branche({ marque: () => { marque(true); Debogue.change(); }, debogable: f => /^src\/.*\.(asm|inc|c|h|bas)$/.test(f), arrets: Debogue.arrets, lisArrets: Debogue.lisArrets, ici: Debogue.ici, valeur: Debogue.valeur, journal, surete, ouvre, verifie: (fichier, texte) => api(`projets/${E.projet}/verifier`, { method: 'POST', body: JSON.stringify({ fichier, texte }) }),
-  textes: async () => Object.fromEntries(await Promise.all(E.liste.filter(f => /^src\//.test(f)).map(async f => [f, await api(url(f))]))) });
+  textes: async () => Object.fromEntries(await Promise.all(E.liste.filter(f => /^src\//.test(f)).map(async f => [f, await api(url(f))]))),
+  lspURI, lspFichier, lsp, lspDemande: (methode, params) => lsp(methode, params, true) });
 Debogue.branche({ journal, surete, machine: plieMachine, ouvre: async f => { if (f !== E.fichier) await ouvre(f); } });
 Studio.branche({ marque: () => marque(true), journal, surete });
 Onglets.branche({ va: surete(vaOnglet), ferme: surete(fermeOnglet), cote: f => Apercu.montre(f), icone: f => f === Onglets.FICHE ? '☰' : GENRES.find(x => x[1].test(f))[3] });
 Apercu.branche({ couleurs: () => E.couleurs, lisContenu: f => api(url(f)), jeux, icone: f => GENRES.find(x => x[1].test(f))[3] });
 surete(async () => {
   const e = await api('etat');
-  E.couleurs = e.couleurs; E.emulateur = e.emulateur; branche();
+  E.couleurs = e.couleurs; E.emulateur = e.emulateur; E.dossier = e.dossier; branche();
   journal(`SqForge ${e.version} ; projets dans ${e.dossier}`);
   await projets(localStorage.getItem('projet'));
 })();

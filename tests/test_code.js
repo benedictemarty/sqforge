@@ -33,7 +33,8 @@ try { pw = require('playwright'); } catch { try { pw = require(path.join(execSyn
     await p.evaluate(t => Code.ecris(t), bon); await etat('sans faute');
     await va('bruitage(tin'); await p.keyboard.press('F12'); await p.waitForSelector('[data-f="dessins/mine.son"][aria-current=true]'); a.equal(await p.inputValue('#s-nom'), 'tinte');
     await p.click('[data-f="src/main.c"]'); await p.waitForFunction(() => Code.etat.fichier === 'src/main.c'); await va('        parti'); await p.keyboard.press('Control+z'); a.notEqual(await texte(), bon); await p.keyboard.press('Control+y'); a.equal(await texte(), bon);
-    await va('        parti'); await p.keyboard.press('F12'); a.equal(await ligne(), bon.split('\n').findIndex(x => x.startsWith('static void partie')) + 1);
+    await va('        parti'); await p.keyboard.press('F12'); /* F12 consulte le serveur de langage : navigation asynchrone */
+    await p.waitForFunction(n => Code.etat.vue.state.doc.lineAt(Code.etat.vue.state.selection.main.head).number === n, bon.split('\n').findIndex(x => x.startsWith('static void partie')) + 1);
     await p.fill('#c-cherche', 'genre_en'); await p.press('#c-cherche', 'Enter'); await p.waitForSelector('#c-resultats button'); await p.click('#c-resultats button'); a.match(bon.split('\n')[await ligne() - 1], /genre_en/);
     await p.selectOption('#c-plan', { index: 4 }); a.ok(await ligne() > 1);
     await va('    prepare();'); await p.keyboard.press('Control+/'); a.ok((await texte()).includes('    // prepare();')); await p.keyboard.press('Control+/');

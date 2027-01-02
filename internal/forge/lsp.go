@@ -39,7 +39,7 @@ type serveurLangage struct {
 	mu       sync.Mutex             // protège docs et minuteurs
 	docs     map[string]string      // uri -> texte courant
 	minuteur map[string]*time.Timer // fautes différées par uri
-	enProc   bool                   // embarqué dans l'atelier : fautes calculées tout de suite, sans minuteur
+	enProc   bool                   // embarqué dans l'atelier : didOpen/didChange mémorisent seulement (pas de fautes par le flux LSP)
 	fini     bool
 }
 
@@ -65,8 +65,8 @@ func ServeurLangage(in io.Reader, out io.Writer) error {
 // Langage : le serveur de langage embarqué dans l'atelier, appelé en procédure au lieu d'un sous-processus
 // « sqforge lsp ». Même logique que ServeurLangage (un seul paquet, pas de double implémentation, ADR 0006) :
 // chaque requête passe un message JSON-RPC et récupère les messages sortants (réponse et notifications,
-// chacun encadré de son en-tête Content-Length, comme sur stdio). Les fautes sont calculées tout de suite,
-// sans minuteur. Un seul appel à la fois (l'atelier sert un utilisateur).
+// chacun encadré de son en-tête Content-Length, comme sur stdio). didOpen/didChange mémorisent le texte
+// sans déclencher de construction (les fautes de l'atelier passent encore par /verifier). Un seul appel à la fois.
 type Langage struct {
 	s   *serveurLangage
 	mu  sync.Mutex
@@ -190,9 +190,7 @@ func (s *serveurLangage) traite(m messageRPC) {
 			s.mu.Lock()
 			s.docs[p.TextDocument.URI] = p.TextDocument.Text
 			s.mu.Unlock()
-			if s.enProc {
-				s.fautes(p.TextDocument.URI)
-			} else {
+			if !s.enProc { // embarqué : on mémorise seulement ; les fautes ne passent pas par le flux LSP (encore)
 				go s.fautes(p.TextDocument.URI)
 			}
 		}
@@ -202,9 +200,7 @@ func (s *serveurLangage) traite(m messageRPC) {
 			s.mu.Lock()
 			s.docs[p.TextDocument.URI] = p.ContentChanges[len(p.ContentChanges)-1].Text
 			s.mu.Unlock()
-			if s.enProc {
-				s.fautes(p.TextDocument.URI)
-			} else {
+			if !s.enProc {
 				s.planifie(p.TextDocument.URI)
 			}
 		}

@@ -122,14 +122,31 @@ const Code = (() => {
 
   /* ---------- navigation ---------- */
   async function definition(vue) {
-    const m = motA(vue.state, vue.state.selection.main.head);
+    const tete = vue.state.selection.main.head, m = motA(vue.state, tete);
     if (!m) return true;
+    if (await demandeDefinition(vue, tete, m.mot)) return true;           /* le serveur de langage tranche ; sinon repli local */
     const l = Langues.definition(vue.state.doc.toString(), S.genre, m.mot), c = connu(m.mot);
     if (l) { va(l); return true; }
     if (c && c.f) { await hote.ouvre(c.f, c.b); return true; }
     for (const [f, t] of Object.entries(S.autres)) { const k = f !== S.fichier && Langues.definition(t, S.genre, m.mot); if (k) { await hote.ouvre(f); va(k); return true; } }
     hote.journal(c ? explique(c) : `« ${m.mot} » : définition introuvable`, !c);
     return true;
+  }
+  /* interroge le serveur embarqué : pousse le texte courant (didChange) puis textDocument/definition */
+  async function demandeDefinition(vue, tete, mot) {
+    if (!hote.lspDemande || !hote.lspURI(S.fichier)) return false;
+    const uri = hote.lspURI(S.fichier), L = vue.state.doc.lineAt(tete);
+    try {
+      await hote.lsp('textDocument/didChange', { textDocument: { uri }, contentChanges: [{ text: vue.state.doc.toString() }] });
+      const rep = await hote.lspDemande('textDocument/definition', { textDocument: { uri }, position: { line: L.number - 1, character: tete - L.from } });
+      const lieu = rep && rep.result && (Array.isArray(rep.result) ? rep.result[0] : rep.result);
+      if (!lieu) return false;
+      const f = hote.lspFichier(lieu.uri);
+      if (!f) return false;
+      if (/^src\//.test(f)) { if (f !== S.fichier) await hote.ouvre(f); va(lieu.range.start.line + 1); }
+      else await hote.ouvre(f, mot);                                      /* ressource : son éditeur s'ouvre sur l'élément nommé */
+      return true;
+    } catch { return false; }
   }
   function va(ligne) {
     const v = S.vue, l = v.state.doc.line(Math.max(1, Math.min(v.state.doc.lines, ligne)));
