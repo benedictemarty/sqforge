@@ -115,6 +115,50 @@ Une histoire est finie quand elle a ses essais automatiques, sa documentation et
 
 ## À venir, à ordonner avec l'utilisateur
 
+Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
+
+### Épopée 4 — Éditeur ouvert (serveur de langage)
+
+But : remplacer l'outillage à base d'expressions régulières par du sémantique, et le rendre réutilisable hors de l'atelier (VS Code et autres). C'est le plus gros levier identifié. Conception : `docs/adr/0006-editeur-ouvert.md`.
+
+| Histoire | Intérêt |
+|---|---|
+| 4.1 Un serveur de langage (LSP) expose, pour asm/C/BASIC, les symboles du projet et des bibliothèques : survol typé, diagnostics, propositions sémantiques | socle réutilisable, précision supérieure aux regex |
+| 4.2 J'atteins la définition d'un symbole et je liste ses usages à travers les fichiers et les bibliothèques | navigation de code réelle |
+| 4.3 Je renomme un symbole (routine, constante, étiquette) dans tout le projet d'un coup | refactorisation sûre |
+| 4.4 J'édite mon projet sqforge dans VS Code via une extension minimale qui branche le serveur | édition agnostique, hors atelier |
+| 4.5 L'atelier consomme le même serveur que VS Code, sans double implémentation | une seule source de vérité pour l'outillage |
+
+### Épopée 5 — Automatisation de bout en bout (pilotage headless)
+
+But : piloter un programme émulé sans l'atelier, pour la CI, les démos et les tests de jeu. La brique existe déjà côté tests (`tests/pilote.c` sait injecter touches et manette) mais n'est pas exposée par la CLI.
+
+| Histoire | Intérêt |
+|---|---|
+| 5.1 `sqforge` rejoue un scénario d'entrées (touches/manette, image par image) en headless | tester une boucle de jeu, pas seulement un écran figé |
+| 5.2 J'enregistre un GIF/APNG reproductible d'une exécution scriptée | démos et documentation vivantes |
+| 5.3 Un test vérifie l'état après un scénario d'entrées rejoué | couverture du gameplay en CI |
+
+### Épopée 6 — Débogueur avancé
+
+But : compléter le débogueur (déjà riche : points d'arrêt, pas à pas, registres, mémoire, variables — histoire 2.5, 0.8.0) vers le niveau des moniteurs VICE/MAME.
+
+| Histoire | Intérêt |
+|---|---|
+| 6.1 J'écris dans la mémoire et les registres depuis le débogueur (poke) pour tester une hypothèse sans recompiler | le débogueur est aujourd'hui en lecture seule |
+| 6.2 Je pose des points d'arrêt conditionnels (sur une expression ou une valeur d'adresse) | arrêts ciblés, pas seulement « quand ça change » |
+| 6.3 Je reviens en arrière dans l'exécution (rembobinage par instantanés d'état) | diagnostic des bugs fugaces |
+
+### Épopée 7 — Qualité de la chaîne et écosystème
+
+| Histoire | Intérêt |
+|---|---|
+| 7.1 Mes tests vérifient l'état par nom de variable (via les repères), au lieu d'adresses en dur (`0xC300`…) | tests robustes aux changements de mapping |
+| 7.2 Je réduis la taille du code C : CMOC optimise déjà par défaut (peephole), mais le surcoût de promotion entière sur les comparaisons d'octets reste ; mesurer, et documenter les patrons C économes | perf du C sans réécrire en asm |
+| 7.3 Je publie une bibliothèque et je la retrouve par un registre versionné, avec dépendances déclarées | le partage est local, sans versions ni dépendances (écarté par l'ADR 0005) |
+
+### Divers
+
 | Histoire | Intérêt |
 |---|---|
 | 2.6 Essai sur un vrai Squale ou sur FPGA | rien n'y a été essayé |
