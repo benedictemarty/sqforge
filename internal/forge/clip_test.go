@@ -62,16 +62,20 @@ func TestClip(t *testing.T) {
 		xmin, xmax, ymin, ymax int
 		x0, y0, x1, y1         int
 	}{
-		{0, 255, 0, 255, 10, 10, 100, 100},      // dedans
-		{0, 255, 0, 255, -50, 10, -10, 100},     // dehors à gauche
-		{0, 255, 0, 255, -20, 50, 100, 50},      // coupe le bord gauche
-		{0, 255, 0, 255, 50, 100, 50, 300},      // coupe le haut
-		{0, 255, 0, 255, -50, -50, 300, 300},    // diagonale, deux coins
-		{0, 255, 0, 255, 100, -40, 160, 300},    // traverse bas puis haut
-		{50, 200, 50, 200, 0, 100, 255, 100},    // fenêtre réduite, coupe gauche+droite
-		{50, 200, 50, 200, 120, 120, 130, 130},  // fenêtre réduite, dedans
-		{50, 200, 50, 200, 0, 0, 40, 40},        // fenêtre réduite, dehors
-		{0, 255, 0, 255, 200, 20, 20, 240},      // diagonale inverse
+		{0, 255, 0, 255, 10, 10, 100, 100},     // dedans
+		{0, 255, 0, 255, -50, 10, -10, 100},    // dehors à gauche
+		{0, 255, 0, 255, -20, 50, 100, 50},     // coupe le bord gauche
+		{0, 255, 0, 255, 50, 100, 50, 300},     // coupe le haut
+		{0, 255, 0, 255, -50, -50, 300, 300},   // diagonale, deux coins
+		{0, 255, 0, 255, 100, -40, 160, 300},   // traverse bas puis haut
+		{50, 200, 50, 200, 0, 100, 255, 100},   // fenêtre réduite, coupe gauche+droite
+		{50, 200, 50, 200, 120, 120, 130, 130}, // fenêtre réduite, dedans
+		{50, 200, 50, 200, 0, 0, 40, 40},       // fenêtre réduite, dehors
+		{0, 255, 0, 255, 200, 20, 20, 240},     // diagonale inverse
+		{0, 255, 0, 255, 300, 10, 280, 100},    // entièrement à droite (rejet trivial)
+		{0, 255, 0, 255, 10, 300, 100, 280},    // entièrement en haut (rejet trivial)
+		{0, 255, 0, 255, 10, -30, 100, -10},    // entièrement en bas (rejet trivial)
+		{50, 200, 50, 200, 210, 60, 230, 190},  // fenêtre réduite, entièrement à droite (rejet trivial)
 	}
 	var prog strings.Builder
 	prog.WriteString("        INCLUDE \"depart.inc\"\ndebut\n")
