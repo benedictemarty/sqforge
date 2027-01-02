@@ -207,11 +207,11 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.6e `gfx.inc` : octant et écarts pré-calculés dès `dl_line` et rangés dans la liste (6 octets/segment) ; `gfx_calc`/`gfx_draw` ; `GFX_SEGMAX` réglable, indicateur `gf_over` | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde` inchangés + `TestGfxOver`) |
 
-## Itération 32, version 0.33.0 : terminée
+## Itérations 32–33, versions 0.33.0 et 0.34.0 : terminées
 
 | Histoire | Vérifiée par |
 |---|---|
-| 8.11 `gfx.inc` : `dl_decale` — reprend un slot en le déplaçant (A=dx, B=dy), sans recalcul d'octant/écarts ; contrôle de place + `gf_over` ; pas de marquage « inchangé » | `gfx_test.go` (`TestGfxDecale` : objet déplacé tracé, ancienne position effacée) |
+| 8.11 `gfx.inc` : `dl_decale` — reprend un slot en le déplaçant (A=dx, B=dy), sans recalcul d'octant/écarts ; contrôle de place + `gf_over` ; pas de marquage « inchangé » (0.33.0), puis optimisée — contrôle de place unique, copie par mots (0.34.0) | `gfx_test.go` (`TestGfxDecale` : objet déplacé tracé, ancienne position effacée) |
 
 ## À venir, à ordonner avec l'utilisateur
 

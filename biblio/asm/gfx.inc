@@ -244,10 +244,12 @@ dlr_e   STU gf_new
 
 ; dl_decale : A = dx signé, B = dy signé. Comme dl_recopie, mais DÉPLACE le slot : chaque enregistrement
 ;   de l'ancienne liste est recopié avec x0+dx, y0+dy ; commande, |Δx|, |Δy| inchangés (aucun recalcul
-;   d'octant ni d'écarts). Pour un objet qui glisse sans tourner, entier à l'écran aux deux trames (sinon
-;   x0/y0 reboucle, ou une coupe reste figée). NE marque PAS le slot « inchangé » : il a bougé, donc
-;   dl_flush l'efface (gf_diff conclut ; si dx=dy=0 il le trouve identique). Un enregistrement qui ne tient
-;   plus est abandonné et gf_over passe à 1.
+;   d'octant ni d'écarts). Pour un objet qui glisse sans tourner. NE marque PAS le slot « inchangé » : il a bougé, donc
+;   dl_flush l'efface (gf_diff conclut ; si dx=dy=0 il le trouve identique). Si le slot ne tient pas dans
+;   la place restante, il est abandonné EN ENTIER et gf_over passe à 1 (contrôle fait une fois, avant la
+;   copie). Copie par mots. Conditions à la charge de l'appelant : le MÊME objet occupait déjà ce slot à
+;   la trame précédente (sinon on déplace les traits d'un autre), et il tient entièrement à l'écran aux
+;   deux trames (sinon x0/y0 reboucle, ou une coupe reste figée).
 dl_decale PSHS A,B,X,Y,U
         STA gf_dx
         STB gf_dy
@@ -258,35 +260,33 @@ dl_decale PSHS A,B,X,Y,U
         LDD ,X
         ADDD gf_oseg
         TFR D,Y                 ; source début
+        STY gf_beg
         LDD 2,X
         ADDD gf_oseg
         STD gf_off              ; source fin
+        SUBD gf_beg             ; longueur du slot
+        ADDD gf_new             ; emploi après copie = gf_new + longueur - gf_nseg
+        SUBD gf_nseg
+        CMPD #GFX_BUF
+        BHI dld_over            ; ne tient pas : abandon total
         LDU gf_new
 dld_l   CMPY gf_off
         BHS dld_e
-        TFR U,D                 ; reste-t-il la place d'un enregistrement ?
-        SUBD gf_nseg
-        CMPD #GFX_BUF-GFX_REC
-        BLS dld_w
-        LDA #1                  ; débordement
-        STA gf_over
-        BRA dld_e
-dld_w   LDA ,Y+                 ; couleur (inchangée)
-        STA ,U+
-        LDA ,Y+                 ; x0 + dx
-        ADDA gf_dx
-        STA ,U+
-        LDA ,Y+                 ; y0 + dy
-        ADDA gf_dy
-        STA ,U+
-        LDA ,Y+                 ; commande (octant) inchangée
-        STA ,U+
-        LDA ,Y+                 ; |Δx| inchangé
-        STA ,U+
-        LDA ,Y+                 ; |Δy| inchangé
-        STA ,U+
+        LDD ,Y                  ; couleur, x0
+        ADDB gf_dx              ; x0 + dx
+        STD ,U
+        LDD 2,Y                 ; y0, commande
+        ADDA gf_dy              ; y0 + dy
+        STD 2,U
+        LDD 4,Y                 ; |Δx|, |Δy| (inchangés)
+        STD 4,U
+        LEAY GFX_REC,Y
+        LEAU GFX_REC,U
         BRA dld_l
 dld_e   STU gf_new
+        PULS A,B,X,Y,U,PC
+dld_over LDA #1
+        STA gf_over
         PULS A,B,X,Y,U,PC
 
 ; La trame se termine en DEUX temps, pour que la comparaison (longue sur un gros décor) se fasse hors
@@ -468,6 +468,7 @@ gf_tgt  RMB 1
 gf_s    RMB 1
 gf_dx   RMB 1
 gf_dy   RMB 1
+gf_beg  RMB 2
 gf_chg  RMB GFX_SLOTS
 gf_rec  RMB GFX_SLOTS
 gf_new  RMB 2
