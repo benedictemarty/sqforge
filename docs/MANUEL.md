@@ -101,7 +101,7 @@ Les fautes se montrent pendant la frappe, sans enregistrer : la forge compile un
 
 ### Éditer hors de l'atelier (serveur de langage)
 
-`sqforge lsp` ouvre un serveur de langage (LSP) sur l'entrée/sortie standard, pour éditer un projet sqforge dans un éditeur compatible (VS Code…) sans l'atelier. Il donne, dans les trois langages, les **propositions** (mots du langage, ressources et bibliothèques du projet), le **survol** qui explique un mot, les **fautes** pendant la frappe (la même construction que l'atelier), l'**aller à la définition** et la **liste des usages** d'un symbole à travers les sources du projet et de ses bibliothèques. Le projet est celui qui contient le `sqforge.toml` au-dessus du fichier ouvert.
+`sqforge lsp` ouvre un serveur de langage (LSP) sur l'entrée/sortie standard, pour éditer un projet sqforge dans un éditeur compatible (VS Code…) sans l'atelier. Il donne, dans les trois langages, les **propositions** (mots du langage, ressources et bibliothèques du projet), le **survol** qui explique un mot, les **fautes** pendant la frappe (la même construction que l'atelier), l'**aller à la définition**, la **liste des usages** d'un symbole à travers les sources du projet et de ses bibliothèques, et le **renommage** d'un symbole partout dans le projet. Le renommage ne touche que les fichiers du projet : un symbole défini dans une bibliothèque partagée n'y est pas renommable (il faudrait le renommer dans la bibliothèque, pour tous les projets qui s'en servent), et la demande est alors refusée. Le projet est celui qui contient le `sqforge.toml` au-dessus du fichier ouvert.
 
 ### La machine et le débogueur
 

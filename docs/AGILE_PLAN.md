@@ -225,6 +225,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 7.5 Couverture Playwright des parcours projet : ouvrir un projet existant par le sélecteur, état gardé au rechargement (projet rouvert, point d'arrêt conservé), ajout puis retrait d'un fichier (corbeille `build/corbeille`), export d'archive `.zip` puis réimport (nom pris → suffixe). Construire, lancer, poser un point d'arrêt et lire une variable étaient déjà couverts par `test_atelier.js` et `test_debogue.js` ; ce test comble les parcours manquants sans les redoubler | `test_projet.js` |
 
+## Itération 36, version 0.37.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 4.3 Renommage d'un symbole dans tout le projet (`textDocument/rename` dans le serveur de langage), à partir de l'index des usages (4.2). Réécrit toutes les occurrences du jeton dans les sources du projet ; ne touche pas les bibliothèques partagées, et refuse de renommer un symbole qui y est défini. Nom cible validé | `lsp_test.go` (`TestServeurLangageRenommage` : WorkspaceEdit limité au projet, définition + appels, nom invalide refusé) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -235,7 +241,6 @@ But : remplacer l'outillage à base d'expressions régulières par du sémantiqu
 
 | Histoire | Intérêt |
 |---|---|
-| 4.3 Je renomme un symbole (routine, constante, étiquette) dans tout le projet d'un coup | refactorisation sûre |
 | 4.4 J'édite mon projet sqforge dans VS Code via une extension minimale qui branche le serveur | édition agnostique, hors atelier |
 | 4.5 L'atelier consomme le même serveur que VS Code, sans double implémentation | une seule source de vérité pour l'outillage |
 

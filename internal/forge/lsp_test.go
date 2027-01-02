@@ -234,6 +234,69 @@ func TestServeurLangageNavigation(t *testing.T) {
 	}
 }
 
+func lspRenamePos(uri string, ligne, col int, nom string) map[string]any {
+	m := lspPos(uri, ligne, col)
+	m["newName"] = nom
+	return m
+}
+
+func TestServeurLangageRenommage(t *testing.T) {
+	main, err := os.ReadFile("../../exemples/mine/src/main.c")
+	if err != nil {
+		t.Fatal(err)
+	}
+	texte := string(main)
+	off := strings.Index(texte, "libre")
+	if off < 0 {
+		t.Fatal("« libre » absent de l'exemple")
+	}
+	l, c := lspLigneCol(texte, off)
+
+	uri := lspURI(t, "../../exemples/mine/src/main.c")
+	p := lspDemarre(t)
+	lspCadreEnvoie(t, p.entree, lspReq(1, "initialize", map[string]any{}))
+	rep := p.attends(t, lspParId(1))
+	res, _ := rep["result"].(map[string]any)
+	caps, _ := res["capabilities"].(map[string]any)
+	if caps["renameProvider"] != true {
+		t.Errorf("renameProvider absent des capacités : %v", caps)
+	}
+	lspCadreEnvoie(t, p.entree, lspNotif("textDocument/didOpen", lspDoc(uri, texte)))
+
+	// Renommage valide : un WorkspaceEdit qui ne touche que le projet, au moins la définition et un appel.
+	lspCadreEnvoie(t, p.entree, lspReq(2, "textDocument/rename", lspRenamePos(uri, l, c, "libre2")))
+	r2 := p.attends(t, lspParId(2))
+	res2, _ := r2["result"].(map[string]any)
+	changes, _ := res2["changes"].(map[string]any)
+	if len(changes) == 0 {
+		t.Fatalf("aucun changement : %v", r2["result"])
+	}
+	total := 0
+	for u, v := range changes {
+		if !strings.HasSuffix(u, "main.c") {
+			t.Errorf("édition hors du projet : %s", u)
+		}
+		arr, _ := v.([]any)
+		total += len(arr)
+		for _, e := range arr {
+			em, _ := e.(map[string]any)
+			if em["newText"] != "libre2" {
+				t.Errorf("newText inattendu : %v", em["newText"])
+			}
+		}
+	}
+	if total < 2 {
+		t.Errorf("au moins deux éditions attendues (définition + appel), %d reçues", total)
+	}
+
+	// Nom invalide : une erreur JSON-RPC, aucune édition.
+	lspCadreEnvoie(t, p.entree, lspReq(3, "textDocument/rename", lspRenamePos(uri, l, c, "2libre")))
+	r3 := p.attends(t, lspParId(3))
+	if _, ok := r3["error"].(map[string]any); !ok {
+		t.Errorf("nom invalide : erreur attendue, reçu %v", r3)
+	}
+}
+
 func TestServeurLangageFautes(t *testing.T) {
 	d, err := filepath.Abs("../../exemples/casse")
 	if err != nil {

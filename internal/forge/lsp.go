@@ -106,6 +106,13 @@ func (s *serveurLangage) notifie(methode string, params any) {
 	s.envoie(map[string]any{"jsonrpc": "2.0", "method": methode, "params": params})
 }
 
+func (s *serveurLangage) erreur(id json.RawMessage, code int, message string) {
+	if len(id) == 0 {
+		return
+	}
+	s.envoie(map[string]any{"jsonrpc": "2.0", "id": id, "error": map[string]any{"code": code, "message": message}})
+}
+
 type paramsTexte struct {
 	TextDocument struct {
 		URI  string `json:"uri"`
@@ -136,6 +143,7 @@ func (s *serveurLangage) traite(m messageRPC) {
 				"hoverProvider":      true,
 				"definitionProvider": true,
 				"referencesProvider": true,
+				"renameProvider":     true,
 			},
 			"serverInfo": map[string]any{"name": "sqforge", "version": sqforge.Version},
 		})
@@ -179,6 +187,8 @@ func (s *serveurLangage) traite(m messageRPC) {
 		s.allerDefinition(m.ID, m.Params)
 	case "textDocument/references":
 		s.listerUsages(m.ID, m.Params)
+	case "textDocument/rename":
+		s.renomme(m.ID, m.Params)
 	}
 }
 
@@ -589,4 +599,48 @@ func (s *serveurLangage) listerUsages(id, params json.RawMessage) {
 		out = append(out, lieuLSP(l))
 	}
 	s.repond(id, out)
+}
+
+// ---------- renommage (étape 4.3) ----------
+
+// sousProjet dit si l'URI désigne un fichier du projet « d » lui-même (et non d'une bibliothèque incluse).
+func sousProjet(d, uri string) bool {
+	rel, err := filepath.Rel(d, cheminDeURI(uri))
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// renomme réécrit « mot » sous le curseur partout où il apparaît comme jeton entier dans les
+// sources DU PROJET, et rend un WorkspaceEdit. Un symbole défini dans une bibliothèque partagée
+// n'est pas renommable ici (il faudrait le renommer dans la bibliothèque, pour tous ses projets) :
+// la demande est refusée. Le renommage est lexical, comme l'index (ADR 0006) : une occurrence du
+// jeton dans un commentaire est donc réécrite elle aussi.
+func (s *serveurLangage) renomme(id, params json.RawMessage) {
+	d, mot, docs, ok := s.motDemande(params)
+	if !ok {
+		s.repond(id, nil)
+		return
+	}
+	var p struct {
+		NewName string `json:"newName"`
+	}
+	_ = json.Unmarshal(params, &p)
+	nouveau := strings.TrimSpace(p.NewName)
+	if !reIdentSeul.MatchString(nouveau) {
+		s.erreur(id, -32602, "nom invalide : une lettre ou « _ », puis lettres, chiffres ou « _ »")
+		return
+	}
+	for _, l := range definitions(d, docs, mot) {
+		if !sousProjet(d, l.uri) {
+			s.erreur(id, -32602, "« "+mot+" » vient d'une bibliothèque partagée : à renommer dans la bibliothèque, pas ici")
+			return
+		}
+	}
+	changes := map[string][]any{}
+	for _, l := range usages(d, docs, mot) {
+		if !sousProjet(d, l.uri) { // ne jamais toucher une bibliothèque incluse
+			continue
+		}
+		changes[l.uri] = append(changes[l.uri], map[string]any{"range": lieuLSP(l)["range"], "newText": nouveau})
+	}
+	s.repond(id, map[string]any{"changes": changes})
 }
