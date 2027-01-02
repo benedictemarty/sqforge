@@ -16,9 +16,18 @@
 ;  dl_recopie : reprend tel quel le slot de la trame précédente (décor immobile, pas de scintillement).
 ;  dl_flush   : efface (re-trace en noir) les seuls slots modifiés, re-trace toute la liste, échange les deux listes.
 ; Boucle par trame : dl_begin ; pour chaque objet : dl_slot n ; (dl_line... ou dl_recopie) ; puis dl_flush.
+;
+; Chaque segment rangé dans une liste occupe GFX_REC octets : couleur, x0, y0, commande EF9365 (octant),
+; |Δx|, |Δy|. dl_line pré-calcule l'octant et les écarts UNE fois ; le tracé et l'effacement ne font plus
+; qu'écrire les registres (dl_trace raccourci d'autant). Capacité d'une liste : GFX_SEGMAX segments. Un
+; segment qui dépasse est abandonné sans bruit et gf_over passe à 1 (remis à 0 par dl_begin) : le jeu peut
+; le lire après avoir bâti sa trame. (Rendre GFX_SEGMAX réglable par projet demanderait un assemblage
+; conditionnel, absent de l'assembleur — histoire à part.)
 
 GFX_SLOTS EQU 16                ; slots au plus
-GFX_BUF EQU 600                 ; octets de segments par liste (5 par segment : couleur, x0, y0, x1, y1)
+GFX_REC EQU 6                   ; octets par segment : couleur, x0, y0, commande (octant), |Δx|, |Δy|
+GFX_SEGMAX EQU 320              ; segments au plus par liste (>= 120 garantis ; couvre plusieurs objets)
+GFX_BUF EQU GFX_SEGMAX*GFX_REC  ; octets de segments par liste
 
 ; ---------- aiguillage dl_line ----------
 dl_line TST gf_open
@@ -26,29 +35,35 @@ dl_line TST gf_open
         JMP gfx_seg             ; aucune liste ouverte : tracé immédiat
 dll_b   STA gf_col2
         PSHS A,B,X,U
-        LDD gf_new              ; tampon plein ? (garde)
+        LDD gf_new              ; reste-t-il la place d'un enregistrement ?
         SUBD gf_nseg
-        CMPD #GFX_BUF-5
-        BHS dll_e
+        CMPD #GFX_BUF-GFX_REC
+        BLS dll_ok
+        LDA #1                  ; dépassement : marquer et abandonner sans bruit
+        STA gf_over
+        BRA dll_e
+dll_ok  JSR gfx_calc            ; X -> x0,y0,x1,y1 -> dl_cmd, dl_dx, dl_dy (octant et écarts, une fois)
         LDU gf_new
         LDA gf_col2
-        STA ,U+                 ; couleur, x0, y0, x1, y1
-        LDA ,X+
+        STA ,U+                 ; couleur
+        LDA ,X                  ; x0
         STA ,U+
-        LDA ,X+
+        LDA 1,X                 ; y0
         STA ,U+
-        LDA ,X+
+        LDA dl_cmd              ; commande EF9365 (octant)
         STA ,U+
-        LDA ,X+
+        LDA dl_dx               ; |Δx|
+        STA ,U+
+        LDA dl_dy               ; |Δy|
         STA ,U+
         STU gf_new
 dll_e   PULS A,B,X,U,PC
 
-; ---------- tracé immédiat d'un segment (EF9365) ----------
-; gfx_seg : couleur dans A, X -> x0, y0, x1, y1. Commande « vecteur » de l'EF9365 (Bresenham du circuit) :
-; |Δx| -> DELTAX, |Δy| -> DELTAY, octant déduit des signes de Δx et Δy. Écarts en NON signé (segment plein écran).
-gfx_seg PSHS A,B,X,U
-        STA dl_col
+; ---------- tracé d'un segment (EF9365) ----------
+; gfx_calc : X -> x0, y0, x1, y1 -> dl_cmd (= $10|octant), dl_dx (|Δx|), dl_dy (|Δy|). Commande « vecteur »
+; de l'EF9365 (Bresenham du circuit) ; octant déduit des signes de Δx et Δy. Écarts NON signés (plein écran).
+; X et U gardés. Le calcul est séparé du tracé pour que dl_line le fasse UNE fois et range le résultat.
+gfx_calc PSHS A,B,X,U
         TFR X,U                 ; U -> x0, y0, x1, y1
         LDB 2,U                 ; axe x : comparer x1 à x0 (non signé)
         CMPB ,U
@@ -91,6 +106,11 @@ dly_d   ADDB dl_idx             ; indice = 3*indice(x) + indice(y)
         LDB ,X                  ; octant 0..7
         ORB #$10                ; commande « vecteur »
         STB dl_cmd
+        PULS A,B,X,U,PC
+
+; gfx_draw : A = couleur, X -> x0, y0, cmd, |Δx|, |Δy| (5 octets prêts). Écrit les registres de l'EF9365.
+gfx_draw PSHS A,B,X,U
+        STA dl_col
 dl_att  LDA EF                  ; attendre le circuit
         BITA #4
         BEQ dl_att
@@ -98,16 +118,35 @@ dl_att  LDA EF                  ; attendre le circuit
         STA REG1
         CLR XH
         CLR YH
-        LDA ,U                  ; départ x0, y0
+        LDA ,X                  ; départ x0
         STA XL
-        LDA 1,U
+        LDA 1,X                 ; y0
         STA YL
-        LDA dl_dx
+        LDA 3,X                 ; |Δx|
         STA DELTAX
-        LDA dl_dy
+        LDA 4,X                 ; |Δy|
         STA DELTAY
-        LDA dl_cmd
+        LDA 2,X                 ; commande (octant)
         STA EF
+        PULS A,B,X,U,PC
+
+; gfx_seg : couleur dans A, X -> x0, y0, x1, y1. Tracé immédiat (calcul puis écriture).
+gfx_seg PSHS A,B,X,U
+        JSR gfx_calc            ; -> dl_cmd, dl_dx, dl_dy
+        LDU #dl_rec             ; bâtir x0, y0, cmd, |Δx|, |Δy|
+        LDA ,X
+        STA ,U                  ; x0
+        LDA 1,X
+        STA 1,U                 ; y0
+        LDA dl_cmd
+        STA 2,U
+        LDA dl_dx
+        STA 3,U
+        LDA dl_dy
+        STA 4,U
+        LDA ,S                  ; couleur d'origine (poussée par PSHS)
+        LDX #dl_rec
+        JSR gfx_draw
         PULS A,B,X,U,PC
 
 ; octant de l'EF9365 pour chaque (signe de Δx, signe de Δy) ; indice = 3*sx + sy, signe : 0 si <, 1 si =, 2 si >.
@@ -132,6 +171,7 @@ gfl_z   CLR ,X+
         BNE gfl_z
         CLR gf_open
         CLR gf_ons
+        CLR gf_over
         PULS A,B,X,PC
 
 ; dl_begin : début de trame.
@@ -139,6 +179,7 @@ dl_begin PSHS A,B,X
         LDX gf_nseg
         STX gf_new              ; écriture au début du tampon
         CLR gf_ns               ; slot courant 0
+        CLR gf_over             ; dépassement remis à zéro pour la trame
         LDA #1
         STA gf_open
         LDX gf_noff             ; noff[0] = 0
@@ -270,11 +311,11 @@ dlt_d   LDY gf_nseg             ; re-tracer toute la nouvelle liste, juste aprè
 dlt_dl  CMPY gf_new
         BHS dlt_sw
         LDA ,Y                  ; couleur
-        LEAX 1,Y                ; X -> x0, y0, x1, y1
+        LEAX 1,Y                ; X -> x0, y0, cmd, |Δx|, |Δy| (déjà calculés)
         PSHS Y
-        JSR gfx_seg
+        JSR gfx_draw
         PULS Y
-        LEAY 5,Y
+        LEAY GFX_REC,Y
         BRA dlt_dl
 dlt_sw  LDX gf_nseg             ; échanger neuf <-> ancien
         LDU gf_oseg
@@ -354,11 +395,11 @@ gf_erase STA gf_s
 gfe_l   CMPY gf_off
         BHS gfe_e
         LDA #NOIR
-        LEAX 1,Y                ; X -> x0, y0, x1, y1
+        LEAX 1,Y                ; X -> x0, y0, cmd, |Δx|, |Δy| (déjà calculés)
         PSHS Y
-        JSR gfx_seg
+        JSR gfx_draw
         PULS Y
-        LEAY 5,Y
+        LEAY GFX_REC,Y
         BRA gfe_l
 gfe_e   PULS A,B,X,Y,U,PC
 
@@ -368,6 +409,8 @@ dl_dx   RMB 1
 dl_dy   RMB 1
 dl_idx  RMB 1
 dl_cmd  RMB 1
+dl_rec  RMB 5                   ; x0, y0, cmd, |Δx|, |Δy| : enregistrement du tracé immédiat
+gf_over RMB 1                   ; 1 si un segment a été abandonné (liste pleine) ; remis à 0 par dl_begin
 gf_open RMB 1
 gf_col2 RMB 1
 gf_ns   RMB 1

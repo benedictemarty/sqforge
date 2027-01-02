@@ -185,3 +185,52 @@ a2      FCB 60,190,100,190
 	att("mobile neuf", 80, 190, '0')      // slot 1 déplacé : tracé
 	att("mobile ancien", 80, 150, '7')    // ... ancienne position effacée
 }
+
+// TestGfxOver vérifie l'indicateur de dépassement gf_over : 0 sur une trame normale, 1 quand on range
+// plus de segments que la liste n'en tient. Lu via deux octets mémoire.
+func TestGfxOver(t *testing.T) {
+	const src = `        INCLUDE "depart.inc"
+debut   JSR gfx_lists
+        JSR prepare
+        ; trame qui déborde : GFX_SEGMAX+40 segments dans le slot 0
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        LDX #GFX_SEGMAX+40
+trop    LDA #BLANC
+        PSHS X
+        LDX #seg
+        JSR dl_line
+        PULS X
+        LEAX -1,X
+        CMPX #0
+        BNE trop
+        LDA gf_over
+        STA $C700
+        JSR dl_flush
+        ; trame normale : trois segments
+        JSR dl_begin
+        CLRA
+        JSR dl_slot
+        LDA #BLANC
+        LDX #seg
+        JSR dl_line
+        JSR dl_line
+        JSR dl_line
+        LDA gf_over
+        STA $C701
+        JSR dl_flush
+spin    BRA spin
+seg     FCB 60,60,100,80
+        INCLUDE "gfx.inc"
+        INCLUDE "outils.inc"
+`
+	p := avecSource(t, "asm", src)
+	lus := cartoucheT(t, p, "400", "m:C700", "m:C701")
+	if lus[0] != 1 {
+		t.Errorf("gf_over après débordement : %d, attendu 1", lus[0])
+	}
+	if lus[1] != 0 {
+		t.Errorf("gf_over après trame normale : %d, attendu 0", lus[1])
+	}
+}
