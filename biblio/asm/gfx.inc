@@ -214,11 +214,18 @@ dl_recopie PSHS A,B,X,Y,U
         ADDD gf_oseg
         STD gf_off              ; source fin
         LDU gf_new
-dlr_l   CMPY gf_off
-        BHS dlr_e
-        LDA ,Y+
-        STA ,U+
-        BRA dlr_l
+        CMPY gf_off
+        BHS dlr_e               ; slot vide : rien à copier
+dlr_l   LDD ,Y                  ; un enregistrement (GFX_REC octets) par mots
+        STD ,U
+        LDD 2,Y
+        STD 2,U
+        LDD 4,Y
+        STD 4,U
+        LEAY GFX_REC,Y
+        LEAU GFX_REC,U
+        CMPY gf_off
+        BLO dlr_l
 dlr_e   STU gf_new
         PULS A,B,X,Y,U,PC
 
@@ -405,14 +412,23 @@ gf_diff STA gf_s
         LDD gf_oseg
         ADDD gf_os0
         TFR D,Y                 ; Y -> segments anciens
-        LDU gf_nlen
-gfd_l   CMPU #0
-        BEQ gfd_same
-        LDA ,X+
-        CMPA ,Y+
+        LDD gf_nlen
+        BEQ gfd_same            ; longueur nulle : identique
+        LEAU D,X                ; U -> fin des segments neufs ; gf_nlen resert de borne de fin
+        STU gf_nlen
+gfd_l   LDD ,X                  ; un enregistrement (GFX_REC octets) par mots
+        CMPD ,Y
         BNE gfd_d
-        LEAU -1,U
-        BRA gfd_l
+        LDD 2,X
+        CMPD 2,Y
+        BNE gfd_d
+        LDD 4,X
+        CMPD 4,Y
+        BNE gfd_d
+        LEAY GFX_REC,Y
+        LEAX GFX_REC,X
+        CMPX gf_nlen
+        BLO gfd_l
 gfd_same PULS B,X,Y,U
         CLRA
         RTS
