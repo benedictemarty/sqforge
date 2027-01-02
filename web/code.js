@@ -40,12 +40,28 @@ const Code = (() => {
     for (const m of t.matchAll(/#?[A-Za-z_][\w]*\$?|\$[0-9A-Fa-f]+|%[01]+|0x[0-9A-Fa-f]+|\d+/g)) if (l.from + m.index <= pos && pos <= l.from + m.index + m[0].length) return { mot: m[0], from: l.from + m.index, to: l.from + m.index + m[0].length };
     return null;
   }
-  const bulle = CM.hoverTooltip((v, pos) => {
+  const bulle = CM.hoverTooltip(async (v, pos) => {
     const m = motA(v.state, pos);
     if (!m) return null;
-    const c = connu(m.mot), l = !c && Langues.definition(v.state.doc.toString(), S.genre, m.mot), t = (v.state.doc.length && hote.valeur(m.mot)) || (c ? explique(c) : /^[$%\d]/.test(m.mot) && !(S.genre === 'basic' && l) ? nombre(m.mot) : l ? `ligne ${l} : ${v.state.doc.line(l).text.trim()}` : '');
+    let t = (v.state.doc.length && hote.valeur(m.mot)) || '';        /* valeur au débogueur d'abord */
+    if (!t) t = await demandeSurvol(v, m.from);                       /* puis le serveur de langage */
+    if (!t) {                                                         /* repli local : nombres, étiquettes de ligne */
+      const c = connu(m.mot), l = !c && Langues.definition(v.state.doc.toString(), S.genre, m.mot);
+      t = c ? explique(c) : /^[$%\d]/.test(m.mot) && !(S.genre === 'basic' && l) ? nombre(m.mot) : l ? `ligne ${l} : ${v.state.doc.line(l).text.trim()}` : '';
+    }
     return t ? { pos: m.from, end: m.to, above: true, create() { const d = document.createElement('div'); d.className = 'bulle'; d.textContent = t; return { dom: d }; } } : null;
   });
+  /* demande le survol au serveur de langage : pousse le texte courant (didChange) puis textDocument/hover */
+  async function demandeSurvol(vue, tete) {
+    if (!hote.lspDemande || !hote.lspURI(S.fichier)) return '';
+    const uri = hote.lspURI(S.fichier), L = vue.state.doc.lineAt(tete);
+    try {
+      await hote.lsp('textDocument/didChange', { textDocument: { uri }, contentChanges: [{ text: vue.state.doc.toString() }] });
+      const rep = await hote.lspDemande('textDocument/hover', { textDocument: { uri }, position: { line: L.number - 1, character: tete - L.from } });
+      const c = rep && rep.result && rep.result.contents;
+      return c && c.value ? c.value.replace(/\*\*/g, '') : '';         /* le serveur répond en markdown ; la bulle affiche du texte */
+    } catch { return ''; }
+  }
 
   /* ---------- points d'arrêt et ligne où la machine s'est arrêtée ---------- */
   const poseArrets = CM.StateEffect.define(), poseIci = CM.StateEffect.define();
