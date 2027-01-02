@@ -195,7 +195,7 @@ func TestTrig(t *testing.T) {
 		ajoute("sin8", a, q15(a))
 		ajoute("cos8", a, q15((a+64)&255))
 	}
-	prog.WriteString("spin    BRA spin\n        INCLUDE \"trig.inc\"\n")
+	prog.WriteString("spin    BRA spin\n        INCLUDE \"math.inc\"\n        INCLUDE \"trig.inc\"\n")
 
 	p := avecSource(t, "asm", prog.String())
 	lus := cartoucheT(t, p, ordres...)

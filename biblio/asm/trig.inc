@@ -3,6 +3,12 @@
 ; Angle sur 8 bits : 256 pas font un tour. Q15 : 32767 vaut 1, -32768 vaut -1.
 ; sin8 : A = angle -> D = sinus. cos8 : A = angle -> D = cosinus (cos a = sin(a+64), 64 pas = 90 degres).
 ; A, B et X sont modifies ; le resultat est dans D. Table de 256 entrees, dans le programme.
+;
+; sinx / cosx : angle sur 16 bits dans D (octet haut A = pas entier 0..255, octet bas B = fraction
+; 0..255) -> D = sinus/cosinus interpole en Q15. Soit 65536 pas par tour, pour des orientations plus
+; fines que 256 pas. Interpolation lineaire entre sintab[idx] et sintab[idx+1] (l'index reboucle).
+; A INCLURE APRES "math.inc" (utilise mul16s et le bloc de travail m_a/m_b/m_r) ; sin8/cos8 n'en
+; dependent pas. A, B, X modifies ; resultat dans D.
 
 cos8    adda #64
 sin8    pshs a
@@ -14,6 +20,38 @@ sin8    pshs a
         leax d,x
         ldd ,x
         rts
+
+cosx    adda #64                ; cos = sin decale de 64 pas (octet haut)
+sinx    pshs a,b                ; ,s = idx, 1,s = fraction
+        lda ,s                  ; s0 = sintab[idx]
+        bsr sx_tab
+        std sx_s0
+        lda ,s                  ; s1 = sintab[(idx+1) mod 256]
+        inca
+        bsr sx_tab
+        subd sx_s0              ; delta = s1 - s0 (signe)
+        std m_a
+        ldb 1,s                 ; fraction (0..255) en 16 bits
+        clra
+        std m_b
+        jsr mul16s             ; m_r = delta * fraction (32 bits signe)
+        ldd m_r+1              ; (delta * fraction) >> 8, arithmetique
+        addd sx_s0             ; + s0
+        leas 2,s               ; jeter l'angle sans toucher D
+        rts
+
+; sx_tab : A = index (0..255) -> D = sintab[A]. X modifie.
+sx_tab  pshs a
+        ldx #sintab
+        ldb ,s+
+        lda #0
+        aslb
+        rola
+        leax d,x
+        ldd ,x
+        rts
+
+sx_s0   RMB 2
 
 sintab
         FDB $0000,$0324,$0648,$096A,$0C8C,$0FAB,$12C8,$15E2

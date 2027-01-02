@@ -189,6 +189,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.6d `gfx.inc` : `dl_recopie` marque le slot « inchangé » d'office ; `dl_flush` scindé en `dl_compare` (avant `trame`) / `dl_trace` (après) | `gfx_test.go` (`TestGfxScinde` : API scindée, décor recopié conservé) |
 
+## Itération 29, version 0.30.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.3b `trig.inc` : `sinx`/`cosx` interpolés (angle 16 bits, 65536 pas par tour) | `trig_test.go` (`TestSinx` : sin et cos, fraction, rebouclage) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -241,7 +247,7 @@ But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et
 
 | Histoire | Intérêt |
 |---|---|
-| 8.3b `trig.inc` : `sinx`/`cosx` (interpolés, demi-pas) | orientations plus fines que 256 pas |
+| 8.8 `view.inc` : accélérer `rotation` et `persp1` (mesuré par REBELWING, ~2 590 cycles/point) — `rot_angle`/`rot_point` (cos/sin une fois), `persp1` décalage de 8 par relecture + produit 16×8 | 3,9 images/s pour un seul objet de 54 points |
 
 ### Divers
 
