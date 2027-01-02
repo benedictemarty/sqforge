@@ -21,6 +21,54 @@ func q15(i int) uint16 {
 	return uint16(int16(v))
 }
 
+// persp reproduit exactement le calcul en virgule fixe de persp1/vp_k (view.inc) :
+// offset = (256 · v) / profondeur, via la réciproque 8 bits normalisée.
+func persp(v int16, depth uint16) int16 {
+	d := int(depth)
+	s := 0
+	for d >= 512 {
+		d >>= 1
+		s++
+	}
+	K := (65536 + d/2) / d // round(65536/d), = rcp8[d-256]
+	if K > 255 {
+		K = 255
+	}
+	return int16((int(v) * K) >> (8 + s)) // décalage arithmétique (vers -∞)
+}
+
+func TestView(t *testing.T) {
+	cas := []struct {
+		v int16
+		d uint16
+	}{{100, 256}, {100, 512}, {-100, 512}, {1000, 1000}, {50, 256}, {-200, 400}, {127, 32767}, {0, 300}, {-1, 256}, {300, 300}}
+	var prog strings.Builder
+	prog.WriteString("        INCLUDE \"depart.inc\"\ndebut\n")
+	var voulus []int
+	ordres := []string{"300"}
+	for k, c := range cas {
+		buf := 0xC400 + 2*k
+		fmt.Fprintf(&prog, "        LDD #%d\n        JSR vp_k\n        LDD #$%04X\n        JSR persp1\n        STD $%04X\n",
+			c.d, uint16(c.v), buf)
+		at := uint16(persp(c.v, c.d))
+		voulus = append(voulus, int(byte(at>>8)), int(byte(at)))
+		ordres = append(ordres, fmt.Sprintf("m:%X", buf), fmt.Sprintf("m:%X", buf+1))
+	}
+	prog.WriteString("spin    BRA spin\n        INCLUDE \"math.inc\"\n        INCLUDE \"view.inc\"\n")
+
+	p := avecSource(t, "asm", prog.String())
+	lus := cartoucheT(t, p, ordres...)
+	if len(lus) != len(voulus) {
+		t.Fatalf("lu %d octets, voulu %d", len(lus), len(voulus))
+	}
+	for k, c := range cas {
+		at := uint16(persp(c.v, c.d))
+		if lus[2*k] != voulus[2*k] || lus[2*k+1] != voulus[2*k+1] {
+			t.Errorf("persp1(v=%d, prof=%d) : lu %02X%02X, voulu %04X", c.v, c.d, lus[2*k], lus[2*k+1], at)
+		}
+	}
+}
+
 func TestTrig(t *testing.T) {
 	angles := []int{0, 16, 32, 48, 64, 90, 128, 160, 192, 200, 255}
 	var prog strings.Builder

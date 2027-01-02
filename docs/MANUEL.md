@@ -293,6 +293,7 @@ Commencer par `INCLUDE "depart.inc"`, qui va à l'étiquette `debut`. Finir par 
 | `sprites.inc` | `sprite`, `motif`, `disque`, `polygon`, `prend`, `pose`, `copie`, `touche` |
 | `math.inc` | calculs 16 bits pour les jeux : `mul16u`, `mul16s` (produit 32 bits signé dans `m_r`) ; gros-boutien, variables de travail en $C200-$C20F |
 | `trig.inc` | `sin8`, `cos8` : A = angle (256 pas par tour) → D = sinus/cosinus en Q15 |
+| `view.inc` | perspective 3D (après `math.inc`) : `vp_k` (D = profondeur ≥ 256), puis `persp1` (D = coordonnée vue → D = offset écran, à centrer) |
 | `outils.inc` | `prepare`, `efface`, `attente`, `trame`, `carre`, `ecris`, `dessin`, `touches`, `note`, `silence`, `son` |
 
 L'usage de chaque routine est au-dessus d'elle, dans `biblio/asm`. Le plus souvent : A = x, B = y, X = données, et la couleur dans la variable `couleur` (constantes `BLANC` à `NOIR`).

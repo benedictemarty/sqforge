@@ -1,0 +1,75 @@
+; SPDX-License-Identifier: EUPL-1.2
+; Perspective pour les jeux 3D. À inclure APRÈS "math.inc" (utilise mul16s). INCLUDE "view.inc".
+; vp_k  : D = profondeur (>= 256) -> prépare le facteur de perspective (1/profondeur en 8 bits + décalage).
+; persp1: D = coordonnée vue signée -> D = OFFSET écran signé = (256 * v) / profondeur.
+;         L'appelant centre ensuite (x = 128 + offset, y = horizon - offset) : la vue 3D et le HUD
+;         n'ont pas le même centre, un offset composable sert les deux. Focale 256, repère écran 256.
+; Appeler vp_k une fois par profondeur, puis persp1 pour chaque coordonnée à cette profondeur.
+; Variables de travail : kk et ps en $C210-$C211, juste après le bloc de math.inc.
+
+kk      EQU $C210               ; facteur réciproque (8 bits)
+ps      EQU $C211               ; décalage de normalisation
+
+vp_k    clr ps
+vpk_l   cmpd #512               ; ramener la profondeur dans [256,511]
+        blo vpk_ok
+        lsra
+        rorb
+        inc ps
+        bra vpk_l
+vpk_ok  clra                    ; D = profondeur normalisée - 256 = index dans rcp8 (0..255)
+        ldx #rcp8
+        leax d,x
+        lda ,x
+        sta kk
+        rts
+
+persp1  std m_a                 ; v signé
+        clra
+        ldb kk
+        std m_b                 ; K (positif, 0..255)
+        jsr mul16s              ; m_r = v * K (signé, 32 bits)
+        lda ps
+        adda #8                 ; nombre de décalages = 8 + s
+psr_l   asr m_r                 ; décalage arithmétique du résultat 32 bits, un bit à la fois
+        ror m_r+1
+        ror m_r+2
+        ror m_r+3
+        deca
+        bne psr_l
+        ldd m_r+2               ; offset dans les 16 bits de poids faible
+        rts
+
+rcp8
+        FCB $FF,$FF,$FE,$FD,$FC,$FB,$FA,$F9
+        FCB $F8,$F7,$F6,$F5,$F5,$F4,$F3,$F2
+        FCB $F1,$F0,$EF,$EE,$ED,$ED,$EC,$EB
+        FCB $EA,$E9,$E8,$E8,$E7,$E6,$E5,$E4
+        FCB $E4,$E3,$E2,$E1,$E0,$E0,$DF,$DE
+        FCB $DD,$DD,$DC,$DB,$DA,$DA,$D9,$D8
+        FCB $D8,$D7,$D6,$D5,$D5,$D4,$D3,$D3
+        FCB $D2,$D1,$D1,$D0,$CF,$CF,$CE,$CD
+        FCB $CD,$CC,$CC,$CB,$CA,$CA,$C9,$C8
+        FCB $C8,$C7,$C7,$C6,$C5,$C5,$C4,$C4
+        FCB $C3,$C2,$C2,$C1,$C1,$C0,$C0,$BF
+        FCB $BF,$BE,$BD,$BD,$BC,$BC,$BB,$BB
+        FCB $BA,$BA,$B9,$B9,$B8,$B8,$B7,$B7
+        FCB $B6,$B6,$B5,$B5,$B4,$B4,$B3,$B3
+        FCB $B2,$B2,$B1,$B1,$B0,$B0,$AF,$AF
+        FCB $AE,$AE,$AD,$AD,$AC,$AC,$AC,$AB
+        FCB $AB,$AA,$AA,$A9,$A9,$A8,$A8,$A8
+        FCB $A7,$A7,$A6,$A6,$A5,$A5,$A5,$A4
+        FCB $A4,$A3,$A3,$A3,$A2,$A2,$A1,$A1
+        FCB $A1,$A0,$A0,$9F,$9F,$9F,$9E,$9E
+        FCB $9E,$9D,$9D,$9C,$9C,$9C,$9B,$9B
+        FCB $9B,$9A,$9A,$99,$99,$99,$98,$98
+        FCB $98,$97,$97,$97,$96,$96,$96,$95
+        FCB $95,$95,$94,$94,$94,$93,$93,$93
+        FCB $92,$92,$92,$91,$91,$91,$90,$90
+        FCB $90,$8F,$8F,$8F,$8E,$8E,$8E,$8E
+        FCB $8D,$8D,$8D,$8C,$8C,$8C,$8B,$8B
+        FCB $8B,$8B,$8A,$8A,$8A,$89,$89,$89
+        FCB $89,$88,$88,$88,$87,$87,$87,$87
+        FCB $86,$86,$86,$85,$85,$85,$85,$84
+        FCB $84,$84,$84,$83,$83,$83,$83,$82
+        FCB $82,$82,$82,$81,$81,$81,$81,$80

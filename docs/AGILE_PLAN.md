@@ -141,6 +141,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 |---|---|
 | 8.3 `biblio/asm/trig.inc` : `sin8`/`cos8` — A = angle (256 pas/tour) → D = sinus/cosinus en Q15 (table de 256 entrées) | `calcul_test.go` (exécution émulée comparée à la référence) |
 
+## Itération 21, version 0.22.0 : terminée
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.4 `biblio/asm/view.inc` : perspective `vp_k`/`persp1` (offset écran = 256·v/profondeur, réciproque 8 bits) | `calcul_test.go` (exécution émulée comparée à la référence en virgule fixe) |
+
 ## À venir, à ordonner avec l'utilisateur
 
 Backlog issu de la critique « sqforge vs l'état de l'art » (2027-01-02). Ordonné par priorité. Chaque épopée mérite une conception (ADR) avant d'être entamée, comme l'épopée 3 (`docs/adr/0005-bibliotheques.md`).
@@ -193,9 +199,8 @@ But : fournir, dans la bibliothèque standard `biblio/asm`, la « math box » et
 
 | Histoire | Intérêt |
 |---|---|
-| 8.2 `div32s` : division 32/16 signée, tronquée vers zéro, saturée ±32767 | indispensable à la perspective |
+| 8.2 `div32s` : division 32/16 signée, tronquée vers zéro, saturée ±32767 | découpage (interpolation de segments) et calculs exacts |
 | 8.3b `trig.inc` : `sinx`/`cosx` (interpolés, demi-pas) | orientations plus fines que 256 pas |
-| 8.4 `view.inc` : perspective `persp1`/`vp_k`, table de réciproques `rcp8` | projection 3D → écran |
 | 8.5 `clip.inc` : découpage Cohen-Sutherland à fenêtre réglable | segments hors écran |
 | 8.6 `gfx.inc` : liste d'affichage à slots anti-scintillement (EF9365) | affichage vectoriel stable |
 
