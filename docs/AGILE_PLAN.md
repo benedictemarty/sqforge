@@ -238,6 +238,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 | 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
 | 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
 
+## Itération 51, version 0.52.0 : complétion du serveur rendue contextuelle (4.5, étape 1)
+
+| Histoire | Vérifiée par |
+|---|---|
+| 4.5 étape 1 : `lsp.go` `completion()` contextuel (langage, colonne asm, directives BASIC → ressources, commentaires/chaînes, mots-clés C, symboles locaux via `symbolesSource`, snippets à arguments) ; les éditeurs externes en profitent, l'atelier reste inchangé | `lsp_test.go` : `TestCompletionContexte`, cas contextuels de `TestServeurLangage`/`TestLangageEmbarque` |
+
 ## Itération 50, version 0.51.0 : décision — les fautes de l'atelier ne basculent pas (4.5)
 
 | Histoire | Vérifiée par |

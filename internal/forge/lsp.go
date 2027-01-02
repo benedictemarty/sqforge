@@ -164,6 +164,9 @@ type paramsPosition struct {
 		Line      int `json:"line"`
 		Character int `json:"character"`
 	} `json:"position"`
+	Context *struct {
+		TriggerKind int `json:"triggerKind"`
+	} `json:"context"`
 }
 
 func (s *serveurLangage) traite(m messageRPC) {
@@ -289,19 +292,252 @@ func (s *serveurLangage) completion(id, params json.RawMessage) {
 		s.repond(id, vide)
 		return
 	}
-	mots, res := motsDuProjet(d)
-	items := []map[string]any{}
-	for _, m := range mots {
-		items = append(items, map[string]any{"label": m.N, "kind": sorteLSP(m.S), "detail": detailMot(m), "documentation": m.D})
+	langage := ""
+	if pr, err := Ouvre(d); err == nil {
+		langage = pr.Langage
 	}
-	for _, r := range res {
-		items = append(items, map[string]any{"label": r.N, "kind": 12, "detail": r.S, "documentation": r.D}) // 12 = Value
-		for _, x := range r.X {
-			items = append(items, map[string]any{"label": x, "kind": 12, "detail": r.S})
-		}
-	}
+	explicite := p.Context == nil || p.Context.TriggerKind == 1 // 1 = déclenchement explicite (Ctrl-Espace)
+	items := s.candidatsCompletion(d, langage, p.TextDocument.URI, p.Position.Line, p.Position.Character, explicite)
 	s.repond(id, map[string]any{"isIncomplete": false, "items": items})
 }
+
+// candidatsCompletion calcule les propositions pour une position, selon le langage et le contexte
+// (colonne de l'assembleur, directive BASIC, commentaire ou chaîne en cours). C'est le miroir Go de
+// complete() de web/code.js : le serveur décide de l'ensemble des candidats (source unique, ADR 0006) ;
+// chaque item porte aussi ses données brutes dans « data », dont l'atelier se sert pour son propre rendu.
+func (s *serveurLangage) candidatsCompletion(d, langage, uri string, ligne, col int, explicite bool) []map[string]any {
+	items := []map[string]any{}
+	lignes := strings.Split(s.docs[uri], "\n")
+	var r []rune
+	if ligne >= 0 && ligne < len(lignes) {
+		r = []rune(strings.TrimRight(lignes[ligne], "\r"))
+	}
+	if col > len(r) {
+		col = len(r)
+	}
+	avant := string(r[:col])
+	// commentaire ou chaîne en cours : rien à proposer
+	if langage == "asm" && strings.Contains(avant, ";") {
+		return items
+	}
+	if langage != "asm" && strings.Count(avant, "\"")%2 == 1 {
+		return items
+	}
+	if langage == "c" && strings.Contains(avant, "//") {
+		return items
+	}
+
+	mots, ress := motsDuProjet(d)
+	connus := map[string]bool{}
+	for _, m := range mots {
+		connus[m.N] = true
+	}
+	for _, rr := range ress {
+		connus[rr.N] = true
+		for _, x := range rr.X {
+			connus[x] = true
+		}
+	}
+	locaux := func(labelsSeuls bool) { // symboles définis dans les sources (non déjà connus du projet)
+		courant := cheminDeURI(uri)
+		deja := map[string]bool{}
+		for _, f := range fichiersSource(d) {
+			fich := ""
+			if !memeFichier(f, courant) {
+				fich = filepath.Base(f)
+			}
+			for _, sym := range symbolesSource(texteSource(f, s.docs), langage) {
+				if sym.S == "titre" || (labelsSeuls && sym.S != "étiquette") || connus[sym.N] || deja[sym.N] {
+					continue
+				}
+				deja[sym.N] = true
+				items = append(items, itemLocal(sym.N, sym.S, fich))
+			}
+		}
+	}
+
+	switch langage {
+	case "basic":
+		if m := reBasicDir.FindStringSubmatch(avant); m != nil { // #SPRITE nom, #POSE nom... : les ressources de la sorte
+			sorte := deBasic[m[1]]
+			for _, rr := range ress {
+				if rr.S != sorte {
+					continue
+				}
+				if sorte == "tuiles" {
+					for _, x := range rr.X {
+						items = append(items, itemNom(x, sorte))
+					}
+				} else {
+					items = append(items, itemRes(rr))
+				}
+			}
+			return items
+		}
+		if reBasicLitGarde.MatchString(avant) { // #LIT nom, ... / #GARDE nom, ... : les fichiers
+			for _, rr := range ress {
+				if rr.S == "fichier" {
+					items = append(items, itemRes(rr))
+				}
+			}
+			return items
+		}
+		for _, m := range mots { // sinon : les mots du langage (pas les ressources) et les étiquettes locales
+			items = append(items, itemMot(m, langage))
+		}
+		locaux(true)
+		return items
+	case "asm":
+		op := reAsmOp.MatchString(avant)                // deuxième colonne : une instruction ; ailleurs : un nom
+		if reAsmCol1.MatchString(avant) && !explicite { // première colonne (une étiquette se définit, ne se complète pas)
+			return items
+		}
+		for _, m := range mots {
+			if (m.S == "instruction") == op {
+				items = append(items, itemMot(m, langage))
+			}
+		}
+		if !op {
+			for _, rr := range ress {
+				items = append(items, itemRes(rr))
+			}
+			locaux(false)
+		}
+		return items
+	default: // c
+		for _, m := range mots {
+			items = append(items, itemMot(m, langage))
+		}
+		for _, rr := range ress {
+			items = append(items, itemRes(rr))
+		}
+		locaux(false)
+		for _, kw := range motsClesC {
+			items = append(items, map[string]any{"label": kw, "kind": 14, "data": map[string]any{"n": kw, "k": "motcle"}})
+		}
+		return items
+	}
+}
+
+func itemMot(m Mot, langage string) map[string]any {
+	it := map[string]any{"label": m.N, "kind": sorteLSP(m.S), "detail": detailMot(m),
+		"data": map[string]any{"n": m.N, "s": m.S, "a": m.A, "g": m.G, "d": m.D, "k": "mot"}}
+	if m.D != "" {
+		it["documentation"] = m.D
+	}
+	if len(m.A) > 0 { // une routine avec arguments : un canevas à trous pour les éditeurs externes
+		it["insertText"] = snippetLSP(m.N, m.A, langage)
+		it["insertTextFormat"] = 2 // Snippet
+	}
+	return it
+}
+
+func itemRes(r Ressource) map[string]any {
+	it := map[string]any{"label": r.N, "kind": 12, "detail": r.S, // 12 = Value
+		"data": map[string]any{"n": r.N, "s": r.S, "f": r.F, "l": r.L, "d": r.D, "k": "ressource"}}
+	if r.D != "" {
+		it["documentation"] = r.D
+	}
+	return it
+}
+
+func itemNom(nom, sorte string) map[string]any {
+	return map[string]any{"label": nom, "kind": 12, "detail": sorte,
+		"data": map[string]any{"n": nom, "s": sorte, "k": "ressource"}}
+}
+
+func itemLocal(nom, sorte, fichier string) map[string]any {
+	detail := sorte
+	if fichier != "" {
+		detail = sorte + ", " + fichier
+	}
+	kind := 6 // Variable
+	if strings.HasPrefix(sorte, "fonction") || strings.HasPrefix(sorte, "étiquette") {
+		kind = 3 // Function
+	}
+	return map[string]any{"label": nom, "kind": kind, "detail": detail,
+		"data": map[string]any{"n": nom, "s": sorte, "f": fichier, "k": "local"}}
+}
+
+func snippetLSP(nom string, args []string, langage string) string {
+	trous := make([]string, len(args))
+	for i, a := range args {
+		trous[i] = fmt.Sprintf("${%d:%s}", i+1, a)
+	}
+	if langage == "c" {
+		return nom + "(" + strings.Join(trous, ", ") + ")"
+	}
+	sep := ""
+	if len(args) > 0 {
+		sep = " "
+	}
+	return nom + sep + strings.Join(trous, ",")
+}
+
+func memeFichier(a, b string) bool {
+	pa, e1 := filepath.Abs(a)
+	pb, e2 := filepath.Abs(b)
+	if e1 == nil && e2 == nil {
+		return filepath.Clean(pa) == filepath.Clean(pb)
+	}
+	return filepath.Clean(a) == filepath.Clean(b)
+}
+
+// symbolesSource relève les symboles définis dans un source (étiquettes, routines, constantes, variables),
+// comme Langues.symboles de web/langues.js. Sert aux propositions « locales » de la complétion.
+func symbolesSource(texte, langage string) []Mot {
+	var out []Mot
+	for _, x := range strings.Split(texte, "\n") {
+		x = strings.TrimRight(x, "\r")
+		switch langage {
+		case "asm":
+			if m := reSymAsm.FindStringSubmatch(x); m != nil {
+				s := "étiquette"
+				if reSymAsmDonnee.MatchString(m[2]) {
+					s = "donnée"
+				}
+				out = append(out, Mot{N: m[1], S: s})
+			}
+		case "c":
+			switch {
+			case reSymCDefine.MatchString(x):
+				out = append(out, Mot{N: reSymCDefine.FindStringSubmatch(x)[1], S: "constante"})
+			case !reSymCGardeFonc.MatchString(x) && reSymCFonc.MatchString(x):
+				out = append(out, Mot{N: reSymCFonc.FindStringSubmatch(x)[1], S: "fonction"})
+			case reSymCTypedef.MatchString(x):
+				out = append(out, Mot{N: reSymCTypedef.FindStringSubmatch(x)[1], S: "type"})
+			case reSymCDebut.MatchString(x) && !reSymCGardeVar.MatchString(x) && reSymCVar.MatchString(x):
+				out = append(out, Mot{N: reSymCVar.FindStringSubmatch(x)[1], S: "variable"})
+			}
+		case "basic":
+			if m := reSymBasicLabel.FindStringSubmatch(x); m != nil {
+				out = append(out, Mot{N: m[2], S: "étiquette"})
+			}
+		}
+	}
+	return out
+}
+
+var (
+	reSymAsm        = re(`^([A-Za-z_]\w*)[ \t:]*(\w*)`)
+	reSymAsmDonnee  = re(`(?i)^(EQU|RMB|FCB|FDB|FCC)$`)
+	reSymCDefine    = re(`^[ \t]*#[ \t]*define[ \t]+(\w+)`)
+	reSymCGardeFonc = re(`^(return|else|typedef|#)`)
+	reSymCFonc      = re(`^[A-Za-z_][\w \t]*?[ \t*]+(\w+)[ \t]*\([^;]*$`)
+	reSymCTypedef   = re(`^typedef\b.*[ \t}](\w+)[ \t]*;`)
+	reSymCDebut     = re(`^[A-Za-z_]`)
+	reSymCGardeVar  = re(`^(return|typedef|else|enum|extern)\b`)
+	reSymCVar       = re(`^(?:\w+[ \t*]+)+(\w+)[ \t]*[\[=;,]`)
+	reSymBasicLabel = re(`(?i)^\s*(?:\d+\s+)?(SUB|LABEL)\s+([A-Z]\w*)`)
+
+	reBasicDir      = re(`#(SPRITE|EFFACE|IMAGE|CARTE|MUSIQUE|BRUITAGE|POSE)\s+\w*$`)
+	reBasicLitGarde = re(`#(LIT|GARDE)\s+\w+[%$]?\s*,\s*\w*$`)
+	reAsmOp         = re(`^[^\s;]*\s+\w*$`)
+	reAsmCol1       = re(`^\w*$`)
+
+	deBasic   = map[string]string{"SPRITE": "sprite", "EFFACE": "sprite", "IMAGE": "image", "CARTE": "carte", "MUSIQUE": "musique", "BRUITAGE": "bruitage", "POSE": "tuiles"}
+	motsClesC = strings.Fields("if else for while do switch case default break continue return void char int unsigned signed const static struct enum typedef sizeof")
+)
 
 func (s *serveurLangage) hover(id, params json.RawMessage) {
 	var p paramsPosition
@@ -345,7 +581,9 @@ func motAuPoint(texte string, ligne, col int) string {
 	if col > len(r) {
 		col = len(r)
 	}
-	est := func(c rune) bool { return c == '_' || c == '$' || c == '#' || unicode.IsLetter(c) || unicode.IsDigit(c) }
+	est := func(c rune) bool {
+		return c == '_' || c == '$' || c == '#' || unicode.IsLetter(c) || unicode.IsDigit(c)
+	}
 	i := col
 	for i > 0 && est(r[i-1]) {
 		i--
@@ -467,7 +705,7 @@ func uriDeChemin(f string) string {
 // Un symbole est défini là où la forge reconnaît déjà une déclaration : étiquette ou EQU en assembleur,
 // fonction ou #define en C, LABEL en BASIC, et nom de ressource dans dessins/.
 var (
-	reDefAsm    = re(`(?m)^([A-Za-z_]\w*)\b`)                              // identifiant en colonne 0 (étiquette ou EQU)
+	reDefAsm    = re(`(?m)^([A-Za-z_]\w*)\b`)                                    // identifiant en colonne 0 (étiquette ou EQU)
 	reDefFoncC  = re(`(?m)^(?:static\s+)?[A-Za-z_]\w*\s+\**([A-Za-z_]\w*)\s*\(`) // définition ou prototype de fonction
 	reDefine    = re(`(?m)^#define\s+([A-Za-z_]\w*)`)
 	reIdentSeul = re(`^[A-Za-z_]\w*$`)

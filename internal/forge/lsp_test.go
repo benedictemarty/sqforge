@@ -152,14 +152,19 @@ func TestServeurLangage(t *testing.T) {
 
 	lspCadreEnvoie(t, p.entree, lspNotif("textDocument/didOpen", lspDoc(uri, "#SPRITE balle,1,2\n")))
 
-	// Propositions : une macro du langage et une ressource du projet.
+	// Propositions contextuelles : en tapant la directive (#SP), une macro du langage, pas encore la ressource.
 	lspCadreEnvoie(t, p.entree, lspReq(2, "textDocument/completion", lspPos(uri, 0, 3)))
 	etq := lspEtiquettes(p.attends(t, lspParId(2)))
 	if !slices.Contains(etq, "#SPRITE") {
 		t.Errorf("#SPRITE n'est pas proposé : %v", etq)
 	}
-	if !slices.Contains(etq, "balle") {
-		t.Errorf("la ressource « balle » n'est pas proposée : %v", etq)
+	if slices.Contains(etq, "balle") {
+		t.Errorf("la ressource « balle » proposée hors contexte (en tapant la directive) : %v", etq)
+	}
+	// À la place de l'argument (#SPRITE ba), la ressource sprite « balle » apparaît.
+	lspCadreEnvoie(t, p.entree, lspReq(4, "textDocument/completion", lspPos(uri, 0, 10)))
+	if etq = lspEtiquettes(p.attends(t, lspParId(4))); !slices.Contains(etq, "balle") {
+		t.Errorf("la ressource « balle » pas proposée à sa place d'argument : %v", etq)
 	}
 
 	// Survol d'une macro : son explication.
@@ -363,6 +368,7 @@ func TestLangageEmbarque(t *testing.T) {
 	}
 
 	l.Traite(lspOctets(t, lspNotif("textDocument/didOpen", lspDoc(uri, "#SPRITE balle,1,2\n"))))
+	// En tapant la directive (#SP), une macro du langage ; pas encore les ressources.
 	comp := lspParmi(lspDeframe(t, l.Traite(lspOctets(t, lspReq(2, "textDocument/completion", lspPos(uri, 0, 3))))), 2)
 	if comp == nil {
 		t.Fatal("pas de réponse à completion")
@@ -371,8 +377,47 @@ func TestLangageEmbarque(t *testing.T) {
 	if !slices.Contains(etq, "#SPRITE") {
 		t.Errorf("#SPRITE pas proposé par le serveur embarqué : %v", etq)
 	}
-	if !slices.Contains(etq, "balle") {
-		t.Errorf("la ressource « balle » pas proposée par le serveur embarqué : %v", etq)
+	if slices.Contains(etq, "balle") {
+		t.Errorf("la ressource « balle » proposée hors contexte (en tapant la directive) : %v", etq)
+	}
+	// À la place de l'argument (#SPRITE ba), la ressource sprite « balle ».
+	comp = lspParmi(lspDeframe(t, l.Traite(lspOctets(t, lspReq(3, "textDocument/completion", lspPos(uri, 0, 10))))), 3)
+	if etq = lspEtiquettes(comp); !slices.Contains(etq, "balle") {
+		t.Errorf("la ressource « balle » pas proposée à sa place d'argument : %v", etq)
+	}
+}
+
+// TestCompletionContexte : les propositions dépendent du langage et de l'endroit (colonne de
+// l'assembleur, commentaire, position d'un symbole local), comme complete() de web/code.js.
+func TestCompletionContexte(t *testing.T) {
+	prop := func(l *Langage, id int, uri string, ligne, col int) []string {
+		r := lspReq(id, "textDocument/completion", lspPos(uri, ligne, col))
+		return lspEtiquettes(lspParmi(lspDeframe(t, l.Traite(lspOctets(t, r))), id))
+	}
+
+	// Assembleur : instruction en deuxième colonne, nom (pas d'instruction) en première, rien en commentaire.
+	la := NouveauLangage()
+	ua := lspURI(t, "../../exemples/vitrine/src/main.asm")
+	la.Traite(lspOctets(t, lspNotif("textDocument/didOpen", lspDoc(ua, "ici     ld\nnom\n; ld\n"))))
+	if e := prop(la, 1, ua, 0, 10); !slices.Contains(e, "LDA") {
+		t.Errorf("asm 2e colonne : LDA pas proposée : %v", e)
+	}
+	if e := prop(la, 2, ua, 1, 3); slices.Contains(e, "LDA") {
+		t.Errorf("asm 1re colonne : une instruction proposée à tort : %v", e)
+	}
+	if e := prop(la, 3, ua, 2, 4); len(e) != 0 {
+		t.Errorf("asm en commentaire : propositions à tort : %v", e)
+	}
+
+	// C : un mot-clé et un symbole local (fonction définie dans le tampon) ; rien en commentaire.
+	lc := NouveauLangage()
+	uc := lspURI(t, "../../exemples/cueille/src/main.c")
+	lc.Traite(lspOctets(t, lspNotif("textDocument/didOpen", lspDoc(uc, "static void essai(void) { }\nre\n// re\n"))))
+	if e := prop(lc, 1, uc, 1, 2); !slices.Contains(e, "return") || !slices.Contains(e, "essai") {
+		t.Errorf("C : mot-clé « return » ou local « essai » manquant : %v", e)
+	}
+	if e := prop(lc, 2, uc, 2, 5); len(e) != 0 {
+		t.Errorf("C en commentaire // : propositions à tort : %v", e)
 	}
 }
 
