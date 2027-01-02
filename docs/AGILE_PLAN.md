@@ -238,6 +238,12 @@ Première étape de l'épopée « Bibliothèques de jeu » (`docs/adr/0007-bibli
 | 8.6f `gfx.inc` : tracé et effacement en boucle directe — `dl_trace` et `gf_erase` écrivent les registres de l'EF9365 sans appeler `gfx_draw` par segment ; les poids forts `XH`/`YH` et (à l'effacement) la couleur `NOIR` sont posés une seule fois avant la boucle, après une attente du circuit. Interface inchangée | `gfx_test.go` (`TestGfx`/`TestGfxListe`/`TestGfxScinde`/`TestGfxDecale` inchangés) |
 | 8.6g `gfx.inc` : octant calculé par les seuls bits de signe de Δx et Δy (commande $11, +2 si x diminue, +4 si y diminue), écrit directement par `gfx_calc` — plus de table `dl_codes` ni de multiplication. Le Bresenham du circuit ordonne les écarts, donc un octant diagonal couvre aussi les segments horizontaux et verticaux. Pour les segments diagonaux l'octant est identique à l'ancien ; il ne change que pour un écart nul (segment droit ou point) | `gfx_test.go` (les 8 octants de `TestGfx`, dont les quatre horizontaux/verticaux, tracés correctement) |
 
+## Itération 42, version 0.43.0 : moteur de bruitages multi-voies à priorités (8.12a)
+
+| Histoire | Vérifiée par |
+|---|---|
+| 8.12a `musique.inc` : `son_lance` (X=.son, B=voie, A=priorité) lance un bruitage sur n'importe quelle voie ; remplace si priorité ≥ (à égalité le nouveau l'emporte), ne coupe pas un plus prioritaire, la musique reprend la voie à la fin ; écriture sans masquage. `son_stop` (B=voie). Bruit et mélangeur à la voie active la plus prioritaire. `bruitage` conservé en compat (voie C, priorité 0). Demande REBELWING, brique agnostique. Reste : fond en boucle, avance sous interruption de trame | `TestSonMultiVoies` (voies A et B simultanées), `TestSonPriorite` (refus du moins prioritaire, remplacement à égalité) ; non-régression voie C par `TestRegistres`/`TestMusiqueAsmEtBasic` |
+
 ## Itération 41, version 0.42.0 : 4.5b — la définition passe par le serveur
 
 | Histoire | Vérifiée par |
@@ -319,6 +325,7 @@ Candidats issus du portage (à ordonner par l'utilisateur, non bloquants) :
 |---|---|
 | 8.9 `object3d.inc` : rotation en espace modèle (produits des coordonnées distinctes par la matrice une fois, puis sommes par point) — à spécifier quand REBELWING aura éprouvé l'interface (première version dans son projet, pas encore stable, manque le découpage en profondeur) | REBELWING mesure 31 133 cycles pour le même TIE avec deux axes de rotation |
 | 8.10 `clip.inc` : sortie rapide pour un trait entièrement dedans ou entièrement d'un même côté dehors, valable pour toute fenêtre (sans `div32s`) | REBELWING : tri manuel (fenêtre 0..255 seulement) fait passer « découpage + liste » de 67 298 à 40 435 cycles / 94 segments |
+| 8.12 `musique.inc` : moteur de bruitages multi-voies à priorités (demande REBELWING). 8.12a son_lance/son_stop, priorités, mélangeur arbitré (livré 0.43.0). Reste 8.12b `son_fond`/`son_fond_v` (bruitage de fond en boucle, priorité la plus basse, volume réglable, qui reprend à la fin d'un bruitage par-dessus) ; 8.12c `son_trame` (avance sous l'interruption de trame EF9365, AYREG remis à 14 en sortie, après `prepare`) | REBELWING remplacera son propre lecteur `son.inc` ; effets au format `.son` inchangé |
 
 ### Divers
 

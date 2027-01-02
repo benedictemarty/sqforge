@@ -220,6 +220,60 @@ func TestSuite(t *testing.T) {
 	}
 }
 
+// son_lance joue un bruitage sur n'importe quelle voie : ici A (registres 0,1,8) et B (2,3,9) en même temps.
+func TestSonMultiVoies(t *testing.T) {
+	t.Parallel()
+	son := "effet vA\n0 5 0\n100 9 0\n0 3 7\neffet vB\n200 12 0\n0 4 0\n"
+	p := avecSource(t, "asm", "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n"+
+		"        LDX #vA\n        LDA #0\n        LDB #0\n        JSR son_lance\n"+ // voie A (0), priorité 0
+		"        LDX #vB\n        LDA #0\n        LDB #1\n        JSR son_lance\n"+ // voie B (1), priorité 0
+		"boucle  JSR trame\n        JSR joue\n        BRA boucle\n"+inclus("dessins", "sprites", "musique", "outils"), "x.son", son)
+	r := parOnze(cartoucheT(t, p, "1", "a:60"))
+	i := -1
+	for k := 0; k+2 < len(r); k++ {
+		if r[k][8] == 5 && r[k+1][8] == 9 && r[k+2][8] == 3 { // volume de la voie A : 5 puis 9 puis 3
+			i = k
+			break
+		}
+	}
+	if i < 0 {
+		t.Fatalf("séquence de la voie A absente : %v", r)
+	}
+	vrai(t, fmt.Sprint("période de la voie A au 2e battement ", r[i+1]), r[i+1][0] == 100 && r[i+1][1] == 0)
+	vrai(t, fmt.Sprint("bruit de la voie A au 3e battement ", r[i+2]), r[i+2][6] == 7 && r[i+2][7] == 0x31)
+	vrai(t, fmt.Sprint("voie B en même temps ", r[i], r[i+1]), r[i][9] == 12 && r[i][2] == 200 && r[i][3] == 0 && r[i+1][9] == 4)
+}
+
+// La priorité : un bruitage n'est pas coupé par un moins prioritaire, mais l'est par un de priorité égale ou supérieure.
+func TestSonPriorite(t *testing.T) {
+	t.Parallel()
+	son := "effet brzz\n" + strings.Repeat("400 15 0\n", 8) + "effet brxx\n0 2 0\n0 2 0\neffet bryy\n300 7 0\n300 7 0\n300 7 0\n"
+	prog := func(deux string) string {
+		return "        INCLUDE \"depart.inc\"\ndebut   JSR prepare\n" +
+			"        LDX #brzz\n        LDA #5\n        LDB #2\n        JSR son_lance\n" + deux +
+			"boucle  JSR trame\n        JSR joue\n        BRA boucle\n" + inclus("dessins", "sprites", "musique", "outils")
+	}
+	// priorité 1 < 5 : refusé, « brzz » continue (volume 15, période 400)
+	refus := parOnze(cartoucheT(t, avecSource(t, "asm", prog("        LDX #brxx\n        LDA #1\n        LDB #2\n        JSR son_lance\n"), "x.son", son), "1", "a:40"))
+	vu := false
+	for _, b := range refus {
+		if b[10] == 15 && b[4] == 144 && b[5] == 1 { // voie C : volume 15, période 400 = $190
+			vu = true
+		}
+		vrai(t, fmt.Sprint("le bruitage prioritaire n'est pas coupé par un moins prioritaire ", b), b[10] != 2)
+	}
+	vrai(t, "« brzz » a bien joué", vu)
+	// priorité 5 = 5 : remplace, « bryy » joue (volume 7, période 300 = $12C)
+	repl := parOnze(cartoucheT(t, avecSource(t, "asm", prog("        LDX #bryy\n        LDA #5\n        LDB #2\n        JSR son_lance\n"), "x.son", son), "1", "a:40"))
+	vu = false
+	for _, b := range repl {
+		if b[10] == 7 && b[4] == 44 && b[5] == 1 {
+			vu = true
+		}
+	}
+	vrai(t, fmt.Sprint("un bruitage de priorité égale remplace ", repl), vu)
+}
+
 // Le joueur laisse l'essentiel de l'image au jeu : trois voies, arpège et bruit.
 func TestCoutDuJoueur(t *testing.T) {
 	t.Parallel()

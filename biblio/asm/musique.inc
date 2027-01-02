@@ -1,7 +1,8 @@
 ; SPDX-License-Identifier: EUPL-1.2
 ; Musique à trois voies et bruitages : dessins/*.mus et dessins/*.son. À inclure avant « outils.inc ». A, B, X, Y et U sont gardés.
 ; « joue » fait avancer la musique d'un battement, un cinquantième de seconde : l'appeler après chaque « trame ».
-; Un bruitage prend la troisième voie, et la rend ensuite. Sans musique ni bruitage, « joue » ne touche pas au circuit de son.
+; « bruitage » prend la troisième voie et la rend ensuite ; « son_lance » lance un bruitage sur la voie de son choix avec une priorité
+; (remplace si priorité supérieure ou égale ; la musique reprend la voie à la fin). Sans musique ni bruitage, « joue » ne touche pas au son.
 ; Musique : battements par pas, adresse des instruments, adresse de la reprise ou 0, puis les pas. Un pas : trois cases, une par voie ; 0 rien,
 ; 1 coupure, 2 et plus une note (2 : do 1), suivie du numéro d'instrument. $80 et plus : pas vides, moins un ; $FF : fin.
 ; Instrument : bruit (période, bit 7 : bruit seul), nombre et demi-tons de l'arpège, nombre et valeurs des volumes, un par battement ; le dernier reste.
@@ -25,20 +26,60 @@ musique PSHS D,X
         STA mus_a
         PULS D,X,PC
 
-; arrête musique et bruitage
-arrete  PSHS D
+; arrête la musique et tous les bruitages
+arrete  PSHS D,X
         CLR mus_a
-        CLR bru_n
-        CLR bru_f
+        LDX #ov_reste
+        CLR ,X
+        CLR 1,X
+        CLR 2,X
+        LDX #br_ferme
+        CLR ,X
+        CLR 1,X
+        CLR 2,X
         JSR silence
-        PULS D,PC
-
-; lance le bruitage X
-bruitage PSHS D,X
-        LDA ,X+
-        STA bru_n
-        STX bru_p
         PULS D,X,PC
+
+; lance un bruitage sur une voie avec une priorité : X = .son, B = voie (0=A,1=B,2=C), A = priorité (0 = la plus basse)
+; remplace le bruitage en cours si la priorité est supérieure ou égale (à égalité, le nouveau l'emporte) ; la musique reprend la voie à la fin
+son_lance PSHS D,X,U
+        LDU #ov_reste
+        TST B,U
+        BEQ sl_ok               ; voie libre
+        LDU #ov_prio
+        CMPA B,U
+        BLO sl_fin              ; priorité trop basse : ne rien faire
+sl_ok   LDU #ov_reste
+        CLR B,U                 ; compteur de la voie à 0 d'abord : inactif pendant l'écriture (pas de masquage, remarque 2)
+        LDU #br_ferme
+        CLR B,U
+        LDU #ov_prio
+        STA B,U                 ; priorité
+        LDA ,X+                 ; longueur (battements), X -> premier battement
+        LDU #ov_ptr
+        PSHS B
+        ASLB
+        LEAU B,U
+        PULS B
+        STX ,U                  ; pointeur courant de la voie
+        LDU #ov_reste
+        STA B,U                 ; compteur en dernier : le bruitage devient actif
+sl_fin  PULS D,X,U,PC
+
+; arrête le bruitage d'une voie : B = voie ; la musique la reprend (ou la voie se tait)
+son_stop PSHS D,X
+        LDX #ov_reste
+        CLR B,X
+        LDX #br_ferme
+        LDA #1
+        STA B,X
+        PULS D,X,PC
+
+; compat : un bruitage sur la voie C (2), priorité 0 ; X = .son
+bruitage PSHS D
+        LDD #2                  ; A = 0 (priorité), B = 2 (voie C)
+        JSR son_lance
+        PULS D,PC
 
 ; avance de « cadence » battements : 1 au départ ; 2 pour un programme qui met deux images par tour de boucle...
 joue    PSHS D,X,Y,U
@@ -52,11 +93,16 @@ jou_1   LDA mus_c
 jou_2   PULS D,X,Y,U,PC
 
 jou_t   LDA mus_a
-        ORA bru_n
-        ORA bru_f
+        ORA ov_reste
+        ORA ov_reste+1
+        ORA ov_reste+2
+        ORA br_ferme
+        ORA br_ferme+1
+        ORA br_ferme+2
         LBEQ jou_r
         LDA #$38                ; trois voies, sans bruit
         STA mus_m
+        CLR sb_seen
         LDA mus_a
         BEQ jou_b
         DEC mus_t
@@ -74,57 +120,102 @@ jou_w   JSR mus_voix
         LDA mus_n
         CMPA #3
         BNE jou_w
-jou_b   LDA bru_n
-        BEQ jou_f
-        LDX bru_p
+; bruitages : chaque voie prise joue son battement ; le bruit et le mélangeur vont à la voie active la plus prioritaire qui en demande
+jou_b   CLR mus_n
+sb_l    LDX #ov_reste
+        LDA mus_n
+        LDA A,X
+        LBEQ sb_ferme           ; pas de bruitage en cours sur cette voie
+        LDU #ov_ptr             ; U -> pointeur courant de la voie (un mot par voie)
+        LDB mus_n
+        ASLB
+        LEAU B,U
+        LDX ,U
         LDD ,X++
         STD mus_q
-        LDB ,X+
-        STX bru_p
-        TSTB
-        BEQ jou_n
-        LDA #6
+        LDB ,X+                 ; B = période du bruit
+        STX ,U                  ; avance le pointeur
+        LDX #ov_prio            ; priorité de la voie, pour l'arbitrage du bruit
+        LDA mus_n
+        LDA A,X
+        STA sb_prio
+        JSR voie_son            ; écrit ton, bruit et volume de la voie mus_n
+        LDX #ov_reste
+        LDB mus_n
+        DEC B,X                 ; un battement de moins
+        BNE sb_next
+        LDX #br_ferme           ; bruitage fini : à refermer au battement suivant
+        LDB mus_n
+        LDA #1
+        STA B,X
+        BRA sb_next
+sb_ferme LDX #br_ferme
+        LDB mus_n
+        LDA B,X
+        BEQ sb_next
+        CLR B,X
+        LDA mus_a               ; la musique reprend la voie ; sinon on la coupe
+        BNE sb_next
+        LDA mus_n
+        ADDA #8
+        CLRB
         JSR son
-        LDA mus_m
-        ANDA #$DF
+sb_next INC mus_n
+        LDA mus_n
+        CMPA #3
+        LBNE sb_l
+jou_m   LDA #7
+        LDB mus_m
+        JMP son
+jou_r   RTS
+
+; écrit les registres de la voie mus_n pour un battement de bruitage : mus_q = volume (4 bits hauts) et période (12 bits), B = bruit
+; le bruit (registre 6) ne va qu'à la voie la plus prioritaire qui en demande ; chaque voie active son propre bit de bruit dans le mélangeur
+voie_son STB sb_bruit
+        TSTB
+        BEQ vs_nb
+        LDX #sb_nb              ; active le bruit de la voie dans le mélangeur
+        LDB mus_n
+        LDA B,X
+        ANDA mus_m
         STA mus_m
-jou_n   LDD mus_q
-        ANDA #15
+        TST sb_seen             ; période du bruit : seulement si priorité supérieure ou égale
+        BEQ vs_w6
+        LDA sb_prio
+        CMPA sb_bprio
+        BLO vs_nb
+vs_w6   LDA #6
+        LDB sb_bruit
+        JSR son
+        LDA sb_prio
+        STA sb_bprio
+        LDA #1
+        STA sb_seen
+vs_nb   LDD mus_q
+        ANDA #15                ; période haute (volume masqué)
         STD mus_w
-        BNE jou_p
-        LDA mus_m
-        ORA #4
+        BNE vs_ton
+        LDX #sb_tb              ; période nulle : couper le ton de la voie
+        LDB mus_n
+        LDA B,X
+        ORA mus_m
         STA mus_m
-        BRA jou_q
-jou_p   LDA #4
+        BRA vs_vol
+vs_ton  LDA mus_n
+        ASLA                    ; registre 2k = période basse, 2k+1 = période haute
         LDB mus_w+1
         JSR son
         INCA
         LDB mus_w
         JSR son
-jou_q   LDB mus_q
+vs_vol  LDA mus_n
+        ADDA #8                 ; registre 8+k = volume
+        LDB mus_q
         LSRB
         LSRB
         LSRB
         LSRB
-        LDA #10
-        JSR son
-        DEC bru_n
-        LDA #1
-        STA bru_f
-        BRA jou_m
-jou_f   LDA bru_f               ; le bruitage vient de finir
-        BEQ jou_m
-        CLR bru_f
-        LDA mus_a
-        BNE jou_m
-        LDA #10
-        CLRB
-        JSR son
-jou_m   LDA #7
-        LDB mus_m
         JMP son
-jou_r   RTS
 
 ; lit un pas
 mus_pas LDA mus_v
@@ -205,12 +296,12 @@ voi_1   STB 4,Y
 voi_2   INC 3,Y
 voi_4   ABX
         LDB 1,X
-voi_3   LDA mus_n               ; la troisième voie se tait pendant un bruitage
-        CMPA #2
-        BNE voi_5
-        TST bru_n
-        BNE voi_r
-voi_5   ADDA #8
+voi_3   LDX #ov_reste           ; une voie prise par un bruitage n'est pas écrite par la musique
+        LDA mus_n
+        LDA A,X
+        LBNE voi_r
+        LDA mus_n
+        ADDA #8
         JSR son
         LDA ,Y
         BEQ voi_r
@@ -263,11 +354,18 @@ voi_r   RTS
 mus_y
         FDB 3344,3157,2980,2812,2655,2506,2365,2232,2107,1989,1877,1772
 mus_z   FCB 1,2,4,$F7,$EF,$DF
+sb_tb   FCB 1,2,4               ; mélangeur : coupe le ton de la voie k (OU)
+sb_nb   FCB $F7,$EF,$DF         ; mélangeur : active le bruit de la voie k (ET)
 cadence FCB 1
 mus_a   FCB 0                   ; musique en cours
-bru_n   FCB 0                   ; battements de bruitage qui restent
-bru_f   FCB 0                   ; un bruitage est à refermer
-bru_p   RMB 2
+ov_reste FCB 0,0,0              ; bruitage ponctuel par voie : battements restants (0 = aucun)
+ov_prio FCB 0,0,0              ; priorité du bruitage de la voie
+br_ferme FCB 0,0,0             ; voie dont le bruitage vient de finir (à couper une fois)
+ov_ptr  RMB 6                   ; pointeur courant dans le .son, un mot par voie
+sb_bruit RMB 1                  ; période du bruit du battement en cours
+sb_prio RMB 1                   ; priorité de la voie en cours de traitement
+sb_bprio RMB 1                  ; priorité de la voie qui a posé le bruit ce battement
+sb_seen RMB 1                   ; un bruit a déjà été posé ce battement
 mus_e   RMB 1
 mus_i   RMB 2
 mus_r   RMB 2

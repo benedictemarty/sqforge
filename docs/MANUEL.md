@@ -207,6 +207,15 @@ Le circuit de son a trois voies. Une **musique** (`.mus`) les occupe toutes ; un
 - **Coût** : environ 2 100 cycles par image dans le pire cas mesuré, soit 12 % du temps. Sans musique ni bruitage, presque rien.
 - `note` et `son` restent utilisables quand rien d'autre ne joue.
 
+**Plusieurs bruitages à la fois, avec priorités** (assembleur) : au-delà de `bruitage` (un son sur la voie C), `son_lance` lance un bruitage sur la voie de son choix, avec une priorité.
+
+| Assembleur (`musique.inc`) | Entrée | Effet |
+|---|---|---|
+| `son_lance` | `X` = `.son`, `B` = voie (0 = A, 1 = B, 2 = C), `A` = priorité (0 = la plus basse) | lance un bruitage sur la voie ; remplace celui en cours si la priorité est **supérieure ou égale** (à égalité, le nouveau l'emporte) ; un bruitage plus prioritaire n'est pas coupé. La musique reprend la voie à la fin |
+| `son_stop` | `B` = voie | arrête le bruitage de la voie ; la musique la reprend |
+
+Le bruit (un seul générateur) et le mélangeur vont à la voie active la plus prioritaire qui en demande ; chaque voie active son propre bruit dans le mélangeur. `bruitage X` équivaut à `son_lance` sur la voie C à la priorité 0.
+
 ### L'éditeur de musique
 
 *Ajouter un fichier* `theme.mus`. L'écoute imite le circuit du Squale et suit les mêmes règles que le joueur de la machine : mêmes instruments, mêmes arpèges, mêmes coupures.
